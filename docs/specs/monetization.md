@@ -38,7 +38,8 @@ Decisions already made with the owner: Pro subscription + a few one-time purchas
 | App blocking (basic block list) | Free | Pay-to-focus rule |
 | App blocking presets and schedules | Pro | Comfort extra |
 | Floating timer | Free | Helps focus |
-| Export scene as wallpaper | Pro | Cosmetic |
+| Export scene as wallpaper (small "Hobodoro" watermark) | Free | Free advertising; see `phase-3a.md` |
+| Export scene as wallpaper without watermark | Pro | Cosmetic |
 | Custom backgrounds and color palettes | Pro | Cosmetic |
 | Alternate app icons | Pro | Cosmetic |
 | Advanced insights (best hour of day, year heatmap, streak history, CSV export) | Pro | Insight; new, not taken from free |

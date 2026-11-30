@@ -3,12 +3,14 @@
 
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AchievementModal from '../components/AchievementModal';
 import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
+import { activeName } from '../state/buddy';
+import { backgroundExists } from '../state/looks';
 import { onNotificationTap, setupNotifications } from '../state/notify';
 import { globalPopups } from '../state/popups';
 import { StoreProvider, useStore } from '../state/store';
@@ -29,6 +31,18 @@ function Shell() {
 
   // Tapping a "time's up" notification opens the Bench
   useEffect(() => onNotificationTap(() => router.navigate('/')), []);
+
+  // Saved background photo gone (deleted, app data cleared)? Back to the park, with one gentle note.
+  const checkedBg = useRef(false);
+  useEffect(() => {
+    if (!state.loaded || checkedBg.current) return;
+    checkedBg.current = true;
+    const uri = state.settings.bgUri;
+    if (uri && !backgroundExists(uri)) {
+      dispatch({ type: 'BG_MISSING' });
+      if (Platform.OS === 'android') ToastAndroid.show(`Your background photo went missing, so ${activeName(state)} is back in the park.`, ToastAndroid.LONG);
+    }
+  }, [state.loaded, state.settings.bgUri, dispatch]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

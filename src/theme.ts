@@ -10,6 +10,11 @@ export const C = {
   cap: '#C9A227',
 };
 
+// Color palettes (Phase 3a, Pro). ui-designer adds the colors (PALETTES + usePalette); these are the saved ids.
+export const PALETTE_IDS = ['park', 'midnight', 'tearoom', 'monopoly', 'library'] as const;
+export type PaletteId = (typeof PALETTE_IDS)[number];
+export const isPaletteId = (v: unknown): v is PaletteId => typeof v === 'string' && (PALETTE_IDS as readonly string[]).includes(v);
+
 export const shadow = {
   shadowColor: '#000',
   shadowOpacity: 0.08,

@@ -5,12 +5,20 @@ import * as Notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 
 const CHANNEL = 'timer';
+const ONGOING_CHANNEL = 'ongoing';
+/** Fixed id of the always-visible timer note: posting again replaces it. */
+export const ONGOING_ID = 'hobodoro-ongoing';
 
 // If the app is open, don't show a banner: the in-app reward pops up instead.
+// The always-visible timer note is the exception: it always goes in the list (never as a banner),
+// or it would never appear, since it's posted while the app is open.
 export function setupNotifications() {
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => {
+      handleNotification: async (n) => {
+        if (n?.request?.identifier === ONGOING_ID) {
+          return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+        }
         const inApp = AppState.currentState === 'active';
         return { shouldShowBanner: !inApp, shouldShowList: !inApp, shouldPlaySound: false, shouldSetBadge: false };
       },
@@ -25,6 +33,44 @@ async function ensureChannel() {
     name: 'Timer',
     importance: Notifications.AndroidImportance.MAX,
   });
+}
+
+// The quiet channel for the always-visible timer: low importance = no sound, no pop-up banner.
+async function ensureOngoingChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(ONGOING_CHANNEL, {
+    name: 'Timer in the notification bar',
+    importance: Notifications.AndroidImportance.LOW,
+    sound: null,
+    enableVibrate: false,
+    showBadge: false,
+  });
+}
+
+/**
+ * Shows (or replaces) the always-visible timer note right now. Sticky on Android
+ * (can't be swiped away on Android 13 and older; Android 14+ allows it, that's fine).
+ * Returns false if it failed.
+ */
+export async function showOngoing(title: string, body: string): Promise<boolean> {
+  try {
+    await ensureOngoingChannel();
+    await Notifications.scheduleNotificationAsync({
+      identifier: ONGOING_ID,
+      content: { title, body, sticky: true, autoDismiss: false, sound: false },
+      trigger: { channelId: ONGOING_CHANNEL }, // no date = show now
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes the always-visible timer note (if it's there). */
+export async function hideOngoing() {
+  try {
+    await Notifications.dismissNotificationAsync(ONGOING_ID);
+  } catch {}
 }
 
 export async function hasPermission(): Promise<boolean> {

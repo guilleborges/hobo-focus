@@ -12,7 +12,7 @@ import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
 import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns, fitLine } from './buddy';
-import { askPermission, cancel, cancelAll, hasPermission, scheduleAt } from './notify';
+import { askPermission, cancel, cancelAll, hasPermission, hideOngoing, scheduleAt, showOngoing } from './notify';
 import { ActiveTimer, State, reducer, useStore } from './store';
 
 const GRACE_MS = 10_000; // how long you can leave the app before the hobo gets kicked off
@@ -90,6 +90,43 @@ function wantedNotif(s: State) {
   return { key, date: a.endsAt, title: `${name} has awoken.`, body: `${p.He} found something for you.` };
 }
 
+/** A clock time in the phone's own format (14:35 or 2:35 PM). */
+export function formatClock(ms: number): string {
+  try {
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch {
+    const d = new Date(ms);
+    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+}
+
+/**
+ * Which always-visible timer note should exist right now (null = none). Spec: phase-3a.md section 4.
+ * Focus only (no breaks). It shows the END time, not a live countdown (our JS sleeps in the background).
+ * `key` changes whenever the text must change, so the note is only re-posted when needed.
+ */
+export function wantedOngoing(s: State, fmt: (ms: number) => string = formatClock): { key: string; title: string; body: string } | null {
+  const a = s.active;
+  if (!s.settings.notifications || !s.settings.ongoingNotif || !a || a.kind !== 'focus' || a.timeUp) return null;
+  const name = activeName(s);
+  const p = activePronouns(s);
+  if (a.pausedAt !== null) {
+    return { key: `paused-${a.startedAt}-${a.pauses}`, title: `${name} is on a tea break (paused)`, body: `${p.He} will wait. Briefly. With dignity.` };
+  }
+  if (a.mode === 'countup') {
+    return {
+      key: `up-${a.startedAt}-${a.keepGoing}`,
+      title: `${name} is napping on the clock`,
+      body: `Started ${fmt(a.startedAt)}.`,
+    };
+  }
+  return {
+    key: `down-${a.startedAt}-${a.endsAt}`,
+    title: `${name} wakes up at ${fmt(a.endsAt)}`,
+    body: `Do not disturb. ${p.He} is in an important meeting with the bench.`,
+  };
+}
+
 /** The Bench "Working on" choice, checked against tasks/tags that still exist. A task brings its tag. */
 function workingOn(s: State): { taskId?: string; tagId?: string } {
   const task = s.tasks.find((x) => x.id === s.focusOn.taskId && !x.done);
@@ -117,6 +154,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const reminderToken = useRef<object | null>(null); // which absence the pending reminder belongs to
   const notifRef = useRef<State['notif']>(null);
   const notifChain = useRef<Promise<void>>(Promise.resolve());
+  const ongoingKey = useRef<string | null>('?'); // which always-visible note is showing (null = none, '?' = unknown: a killed app may have left one)
+  const ongoingChain = useRef<Promise<void>>(Promise.resolve());
 
   // Always-fresh copy of the state, so callbacks never use old values.
   const stateRef = useRef(state);
@@ -237,6 +276,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     const t = Date.now();
     if (!a) {
       cancelAll(); // clean up any leftover notification from a killed session
+      hideOngoing(); // and a leftover always-visible timer note
       return;
     }
     if (a.kind === 'break') {
@@ -315,6 +355,32 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
   }, [state.loaded, state.active, state.settings.notifications, state.settings.strict, state.hoboName, state.activeBuddy, permTick, dispatch]);
+
+  // Keep the always-visible timer note in sync: post on start, update on pause/resume,
+  // remove on time's up, success, fail, give up and when turned off. Never touches strict mode.
+  useEffect(() => {
+    if (!checkedStartup.current) return;
+    ongoingChain.current = ongoingChain.current
+      .then(async () => {
+        const want = wantedOngoing(stateRef.current);
+        if ((want?.key ?? null) === ongoingKey.current) return;
+        if (!want) {
+          ongoingKey.current = null;
+          await hideOngoing();
+          return;
+        }
+        if (!(await hasPermission())) {
+          if (ongoingKey.current !== null) await hideOngoing();
+          ongoingKey.current = null;
+          return;
+        }
+        // The state may have moved on while we waited: post only what is still wanted
+        const still = wantedOngoing(stateRef.current);
+        if (still?.key !== want.key) return;
+        ongoingKey.current = (await showOngoing(want.title, want.body)) ? want.key : null;
+      })
+      .catch(() => {});
+  }, [state.loaded, state.active, state.settings.notifications, state.settings.ongoingNotif, state.hoboName, state.activeBuddy, permTick]);
 
   // Strict mode: leaving the app counts as giving up (after a short grace period)
   useEffect(() => {

@@ -385,7 +385,7 @@ describe('reducer: props', () => {
 describe('migrate v4 -> v5', () => {
   it('an old v4 save gets prop defaults and keeps its data', () => {
     const s = migrate({ schemaVersion: 4, caps: 123, hoboName: 'Lord Bob' });
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBeGreaterThanOrEqual(5); // later versions bump it (v6: Phase 3a looks)
     expect(s.caps).toBe(123);
     expect(s.placedProps).toEqual({});
     expect(s.entitlements).toEqual({ pro: false, source: null });

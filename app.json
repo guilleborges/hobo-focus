@@ -23,7 +23,25 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
+          "savePhotosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Hobodoro lets you pick a photo for Sir Reginald's view.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "hobodoro",
     "experiments": {

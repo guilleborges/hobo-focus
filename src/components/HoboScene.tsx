@@ -31,6 +31,11 @@ interface Props {
   placedProps?: { anchor: AnchorId; prop: PropDef }[];
   activeProp?: { propId: string; anim: PropAnim };
   onPressProp?: (propId: string) => void;
+  // ---- Phase 3a (all optional; the Bench keeps today's behavior without them) ----
+  time?: TimeOfDay; // override the time of day (wallpaper chips)
+  still?: boolean; // no breathing, no body motion, no Zzz (wallpaper capture)
+  rounded?: boolean; // default true; false = square corners (wallpaper)
+  backgroundUri?: string; // custom photo (Pro): replaces the drawn sky/park; decor, bench, buddy and props stay
 }
 
 // ---------------------------------------------------------------- layout
@@ -113,6 +118,17 @@ const SceneBackground = memo(function SceneBackground({ time, s, offX }: { time:
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: offX, bottom: 0, width: BG_W * s, height: BG_H * s }}>
       <Background time={time} width={BG_W * s} />
+    </View>
+  );
+});
+
+/** A custom photo behind the bench (cover fit) with a soft overlay so the character still pops. */
+const PhotoBackground = memo(function PhotoBackground({ uri, time, onError }: { uri: string; time: TimeOfDay; onError: () => void }) {
+  const overlay = time === 'night' ? 'rgba(10,14,30,0.25)' : time === 'sunset' ? 'rgba(120,60,20,0.18)' : 'rgba(255,236,200,0.15)';
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={onError} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: overlay }]} />
     </View>
   );
 });
@@ -285,6 +301,10 @@ function HoboScene({
   placedProps,
   activeProp,
   onPressProp,
+  time: timeProp,
+  still = false,
+  rounded = true,
+  backgroundUri,
 }: Props) {
   const breathe = useRef(new Animated.Value(0)).current;
   const zzz = useRef(new Animated.Value(0)).current;
@@ -300,7 +320,7 @@ function HoboScene({
 
   const poseId: HoboPose = pose ?? (sleeping ? 'sleep' : 'sit');
   const poseDef: PoseDef = POSES[poseId];
-  const bodyMotion = useBodyMotion(poseDef.body);
+  const bodyMotion = useBodyMotion(still ? 'none' : poseDef.body);
   const poseImage = poseArt(poseId);
   // No look and no buddy given: it's Sir Reginald. A look without an id gets no signature extras.
   const buddyId = buddyIdProp ?? (look ? undefined : DEFAULT_BUDDY_ID);
@@ -308,6 +328,10 @@ function HoboScene({
   const hoboName = (buddyId && findBuddy(buddyId)?.name) || 'The hobo';
 
   useEffect(() => {
+    if (still) {
+      breathe.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(breathe, { toValue: 1, duration: sleeping ? 1800 : 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
@@ -316,17 +340,21 @@ function HoboScene({
     );
     loop.start();
     return () => loop.stop();
-  }, [sleeping, breathe]);
+  }, [sleeping, breathe, still]);
 
   useEffect(() => {
-    if (poseId !== 'sleep') return;
+    if (poseId !== 'sleep' || still) return;
     zzz.setValue(0);
     const loop = Animated.loop(Animated.timing(zzz, { toValue: 1, duration: 2400, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [poseId, zzz]);
+  }, [poseId, zzz, still]);
 
-  const time = timeOfDay(useHour());
+  const hourTime = timeOfDay(useHour());
+  const time = timeProp ?? hourTime;
+  // A missing or broken photo falls back to the park (tried again if the photo changes)
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const photo = backgroundUri && backgroundUri !== failedUri ? backgroundUri : undefined;
 
   // Animated nodes built once (not on every render)
   const bodyScale = useMemo(() => breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] }), [breathe]);
@@ -347,8 +375,12 @@ function HoboScene({
   const k = BENCH_PLACEMENT.scale * s; // dp per character-frame unit
 
   return (
-    <View style={[styles.scene, { height }]} onLayout={onLayout}>
-      <SceneBackground time={time} s={s} offX={offX} />
+    <View style={[styles.scene, { height }, !rounded && { borderRadius: 0 }]} onLayout={onLayout} collapsable={false}>
+      {photo ? (
+        <PhotoBackground uri={photo} time={time} onError={() => setFailedUri(photo)} />
+      ) : (
+        <SceneBackground time={time} s={s} offX={offX} />
+      )}
 
       {/* Behind the bench: shelter, extra, floor */}
       <DecorAt id={equipped.shelter} box={layout.shelter} layout={layout} />
@@ -405,7 +437,7 @@ function HoboScene({
       ))}
 
       {/* Zzz, from his head */}
-      {poseId === 'sleep' && (
+      {poseId === 'sleep' && !still && (
         <Animated.Text
           pointerEvents="none"
           style={[

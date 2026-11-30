@@ -132,7 +132,8 @@ describe('count-up', () => {
   });
 
   it('does not schedule an end notification', async () => {
-    const r = await setup({ settings: { timerMode: 'countup' } });
+    // ongoingNotif off: this test is about the time's-up notification only (Phase 3a adds the ongoing one)
+    const r = await setup({ settings: { timerMode: 'countup', ongoingNotif: false } });
     await act(async () => r.current.timer.startFocus());
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
@@ -301,7 +302,7 @@ describe('reopening the app', () => {
 
 describe('notifications', () => {
   it('schedules one at the end time on start and cancels it on stop', async () => {
-    const r = await setup({ settings: { focusMin: 25 } });
+    const r = await setup({ settings: { focusMin: 25, ongoingNotif: false } }); // time's-up notification only
     await act(async () => r.current.timer.startFocus());
     await flush();
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
@@ -316,7 +317,7 @@ describe('notifications', () => {
   });
 
   it('pause cancels, resume reschedules for the new end time', async () => {
-    const r = await setup();
+    const r = await setup({ settings: { ongoingNotif: false } }); // time's-up notification only
     await act(async () => r.current.timer.startFocus());
     await flush();
     await advance(MIN);

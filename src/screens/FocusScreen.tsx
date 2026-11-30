@@ -8,6 +8,7 @@ import { BREAK_LINES, FOCUS_LINES, pickLine } from '../data/quotes';
 import { activeBuddy, activeName, activePronouns, idleLines } from '../state/buddy';
 import { useHoboBehavior } from '../props/useHoboBehavior';
 import { visibleProps } from '../state/pro';
+import { shownBackground } from '../state/looks';
 import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
@@ -115,6 +116,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
         placedProps={placed}
         activeProp={hobo.activeProp}
         onPressProp={hobo.onPressProp}
+        backgroundUri={shownBackground(state)}
       />
 
       <Text style={styles.name}>{name}</Text>

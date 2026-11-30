@@ -35,6 +35,7 @@ import { findProp } from '../data/props';
 import { ANCHORS, AnchorId } from '../props/types';
 import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
+import { PaletteId, isPaletteId } from '../theme';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -83,6 +84,10 @@ export interface Settings {
   autoStartFocus: boolean;
   notifications: boolean;
   sfx: boolean; // no toggle yet (Phase 2.5)
+  // ---- Phase 3a: looks ----
+  palette: PaletteId; // Pro; shown only while Pro (kept when Pro ends)
+  bgUri: string | null; // Pro custom background (a copy in the app's document folder); null = the park
+  ongoingNotif: boolean; // quiet "wakes up at 14:35" notification while focusing
 }
 
 export interface State {
@@ -121,7 +126,7 @@ export interface State {
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -145,6 +150,9 @@ export const initialState: State = {
     autoStartFocus: false,
     notifications: true,
     sfx: true,
+    palette: 'park',
+    bgUri: null,
+    ongoingNotif: true,
   },
   active: null,
   cycle: 0,
@@ -301,6 +309,12 @@ export function migrate(raw: unknown): State {
   // The "Pro (testing)" toggle is for dev builds only: a release build never keeps a dev-made Pro
   if (s.entitlements.source === 'dev' && !isDevBuild()) s.entitlements = { pro: false, source: null };
 
+  // Version 5 -> 6: looks (palette, custom background) and the always-visible timer notification.
+  const rs: Record<string, any> = isObj(r.settings) ? r.settings : {};
+  s.settings.palette = isPaletteId(rs.palette) ? rs.palette : 'park';
+  s.settings.bgUri = str(rs.bgUri);
+  s.settings.ongoingNotif = typeof rs.ongoingNotif === 'boolean' ? rs.ongoingNotif : true;
+
   s.schemaVersion = SCHEMA_VERSION;
   return s;
 }
@@ -321,6 +335,7 @@ type Action =
   | { type: 'BUY'; decorId: string; at?: number }
   | { type: 'EQUIP'; slot: Slot; decorId: string | null }
   | { type: 'SETTINGS'; settings: Partial<Settings> }
+  | { type: 'BG_MISSING' } // the saved background file is gone: back to the park (allowed even while focusing)
   | { type: 'RENAME'; name: string }
   | { type: 'RESET' }
   // Tasks and tags
@@ -484,8 +499,19 @@ export function reducer(state: State, action: Action): State {
       else delete equipped[action.slot];
       return { ...state, equipped };
     }
-    case 'SETTINGS':
-      return { ...state, settings: { ...state.settings, ...action.settings } };
+    case 'SETTINGS': {
+      const changes = { ...action.settings };
+      // The look can't change while focusing (palette and background stay put)
+      if (state.active?.kind === 'focus') {
+        delete changes.palette;
+        delete changes.bgUri;
+      }
+      if (changes.palette !== undefined && !isPaletteId(changes.palette)) delete changes.palette;
+      return { ...state, settings: { ...state.settings, ...changes } };
+    }
+    case 'BG_MISSING':
+      if (state.settings.bgUri === null) return state;
+      return { ...state, settings: { ...state.settings, bgUri: null } };
     case 'RENAME':
       return { ...state, hoboName: action.name };
     case 'RESET':

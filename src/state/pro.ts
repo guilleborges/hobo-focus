@@ -12,7 +12,7 @@ export interface ProFields {
 }
 
 /** Is the user a Pro member right now? (Phase 4 adds real store purchases.) */
-export function isPro(s: ProFields): boolean {
+export function isPro(s: Pick<ProFields, 'entitlements'>): boolean {
   return !!s.entitlements?.pro;
 }
 
