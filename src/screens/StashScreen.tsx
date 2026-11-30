@@ -1,0 +1,74 @@
+// Everything the hobo brought back. Sell it for bottle caps.
+
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RARITY_COLORS, findGift } from '../data/catalog';
+import { useStore } from '../state/store';
+import { C, shadow } from '../theme';
+
+export default function StashScreen() {
+  const { state, dispatch } = useStore();
+  const entries = Object.entries(state.stash)
+    .map(([id, count]) => ({ gift: findGift(id), count }))
+    .filter((e) => e.gift && e.count > 0)
+    .sort((a, b) => b.gift!.value - a.gift!.value);
+
+  const totalValue = entries.reduce((sum, e) => sum + e.gift!.value * e.count, 0);
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>The Stash</Text>
+      <Text style={styles.sub}>Stuff {state.hoboName} "found". Sell it for bottle caps.</Text>
+
+      {entries.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={{ fontSize: 48 }}>🫙</Text>
+          <Text style={styles.emptyText}>Nothing here yet. Finish a focus session and he'll bring you something.</Text>
+        </View>
+      ) : (
+        <>
+          {entries.map(({ gift, count }) => (
+            <View key={gift!.id} style={styles.card}>
+              <Text style={styles.emoji}>{gift!.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>
+                  {gift!.name} {count > 1 ? `×${count}` : ''}
+                </Text>
+                <Text style={[styles.rarity, { color: RARITY_COLORS[gift!.rarity] }]}>{gift!.rarity.toUpperCase()}</Text>
+                <Text style={styles.blurb}>{gift!.blurb}</Text>
+              </View>
+              <Pressable style={styles.sell} onPress={() => dispatch({ type: 'SELL', itemId: gift!.id, count: 1 })}>
+                <Text style={styles.sellText}>Sell</Text>
+                <Text style={styles.sellPrice}>+{gift!.value} 🧢</Text>
+              </Pressable>
+            </View>
+          ))}
+          <Pressable
+            style={styles.sellAll}
+            onPress={() => entries.forEach((e) => dispatch({ type: 'SELL', itemId: e.gift!.id, count: e.count }))}
+          >
+            <Text style={styles.sellAllText}>Sell everything (+{totalValue} 🧢)</Text>
+          </Pressable>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, paddingBottom: 40 },
+  title: { fontSize: 28, fontWeight: '800', color: C.ink },
+  sub: { color: C.inkSoft, marginBottom: 16 },
+  empty: { alignItems: 'center', padding: 40 },
+  emptyText: { textAlign: 'center', color: C.inkSoft, marginTop: 10 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
+  emoji: { fontSize: 40 },
+  name: { fontSize: 16, fontWeight: '700', color: C.ink },
+  rarity: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },
+  sell: { backgroundColor: C.ink, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
+  sellText: { color: '#fff', fontWeight: '800' },
+  sellPrice: { color: '#F4D06F', fontSize: 12, fontWeight: '700' },
+  sellAll: { marginTop: 8, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: C.line, alignItems: 'center' },
+  sellAllText: { color: C.ink, fontWeight: '700' },
+});
