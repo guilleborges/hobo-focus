@@ -62,7 +62,7 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 ## Roadmap (parity with Cat On Chair)
 - [x] **Phase 1:** focus timer, breaks, strict mode, gifts and trash, bottle caps, shop and decor, basic stats, settings
 - [x] **Phase 2 (Expo Go):** timer-end notifications, count-up and "keep going" modes, auto cycles and long breaks, pause; to-do list with tags, due dates and subtasks; stats by day/week/month/year and by tag; daily and weekly quests, achievements, monthly goal; weekly cardboard letter; collectible hobo buddies; seasonal items and mystery boxes; style guide
-- [ ] **Phase 2.5 (sound):** sound effects through `src/sound/sfx.ts` (expo-audio), ambient sounds (snoring, harmonica, rain on cardboard, pigeons) with mixer and presets, sleep-timer fade, sound on/off in Settings
+- [ ] **Phase 2.5 (sound, simplified):** owner will provide a music track and a few background sounds; add looped music + occasional background sounds through `src/sound/sfx.ts` with an on/off switch in Settings. No gibberish voice, no big effects set (owner decision)
 - [x] **Phase 2.6 (interactive props):** data-driven props placed in the scene that the hobo uses (poses, lines, sounds), 1 free teaser + Pro props, `isPro` entitlement with a "Pro (testing)" toggle in Settings (spec: `docs/specs/interactive-props.md`)
 - [x] **Provisional art:** hand-drawn-style SVG for 6 buddies x 14 poses, park (day/sunset/night), bench, all decor, props and boxes (phone check: `docs/qa/art.md`)
 - [ ] **Phase 3 (development build):** home screen widgets, app blocking, floating timer, export scene as wallpaper, custom backgrounds and color palettes, alternate app icons
