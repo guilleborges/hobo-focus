@@ -2,6 +2,9 @@
 // Right now it is silent. In Phase 2.5 we add expo-audio here and
 // every feature that already calls playSfx() starts making noise.
 
+/** Prop sounds, e.g. 'prop:harmonica'. Real audio files come in Phase 2.5. */
+export type PropSound = `prop:${string}`;
+
 export type SfxEvent =
   | 'session_start'
   | 'session_complete'
@@ -26,7 +29,7 @@ export function setSfxEnabled(on: boolean) {
   enabled = on;
 }
 
-export function playSfx(event: SfxEvent): void {
+export function playSfx(event: SfxEvent | PropSound): void {
   try {
     if (!enabled) return;
     // Phase 2.5: play the sound file for `event` here.

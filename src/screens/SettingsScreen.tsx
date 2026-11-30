@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
+import { isPro } from '../state/pro';
 import { C, shadow } from '../theme';
 
 // Small helpers for the settings card
@@ -89,6 +90,22 @@ export default function SettingsScreen() {
         {state.settings.notifications && state.notifAsked && !notifAllowed && (
           <Text style={styles.warn}>Notifications are blocked. Turn them on for Expo Go / Hobodoro in your phone settings.</Text>
         )}
+
+        {/* Testing only (Expo Go / dev builds). Removed when real billing ships in Phase 4. */}
+        {__DEV__ && (
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Pro (testing)</Text>
+              <Text style={styles.muted}>Testing only. Real membership arrives later.</Text>
+            </View>
+            <Switch
+              value={isPro(state)}
+              onValueChange={(on) => dispatch({ type: 'SET_PRO', on })}
+              trackColor={{ true: C.accent, false: C.line }}
+              accessibilityLabel="Pro (testing)"
+            />
+          </View>
+        )}
       </View>
 
       <Pressable
@@ -97,7 +114,7 @@ export default function SettingsScreen() {
           Alert.alert(
             'Delete all progress?',
             // RESET restores the starting state, so the text lists everything that goes.
-            "This erases your bottle caps, stash, decor, buddies, tasks and history, plus quests, Honorary Titles, letters and settings. It can't be undone.",
+            "This erases your bottle caps, stash, decor, props, buddies, tasks and history, plus quests, Honorary Titles, letters and settings. It can't be undone.",
             [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Delete everything', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },

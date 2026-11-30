@@ -486,7 +486,7 @@ describe('migrate v3 -> v4', () => {
   it('adds every chunk C field with safe defaults and keeps old data', () => {
     const s = migrate(v3);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(4); // bumped to 5 by interactive props
     expect(s).toMatchObject({ hoboName: 'Lord Bob', caps: 321, owned: ['bench', 'box'] });
     expect(s.quests).toEqual({ daily: null, weekly: null });
     expect(s.lifetime).toMatchObject({ sessions: 2, focusMin: 55, tasksDone: 1, mystery: 0 });

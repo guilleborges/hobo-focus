@@ -6,6 +6,8 @@ import HoboScene from '../components/HoboScene';
 import WorkingOnPicker from '../components/WorkingOnPicker';
 import { BREAK_LINES, FOCUS_LINES, pickLine } from '../data/quotes';
 import { activeBuddy, activeName, activePronouns, idleLines } from '../state/buddy';
+import { useHoboBehavior } from '../props/useHoboBehavior';
+import { visibleProps } from '../state/pro';
 import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
@@ -27,7 +29,8 @@ const tap = (fn: () => void) => () => {
   fn();
 };
 
-export default function FocusScreen() {
+/** `isFocused`: is the Bench tab on screen (the route passes it; defaults to true). */
+export default function FocusScreen({ isFocused = true }: { isFocused?: boolean } = {}) {
   const { state, dispatch } = useStore();
   const t = useTimer();
   const active = state.active;
@@ -41,6 +44,21 @@ export default function FocusScreen() {
   const idle = useMemo(() => idleLines(buddy), [buddy]);
   const [speech, setSpeech] = useState(() => pickLine(idle));
   const toClaim = claimableCount(state.quests);
+  const sleeping = focusing && !paused && !active?.timeUp;
+
+  // Props in the park (only the ones the user can use: Pro props hide when Pro ends)
+  const { placedProps, entitlements } = state;
+  const placed = useMemo(() => visibleProps({ placedProps, entitlements }), [placedProps, entitlements]);
+  const placedDefs = useMemo(() => placed.map((x) => x.prop), [placed]);
+  const hobo = useHoboBehavior({
+    placed: placedDefs,
+    buddyId: buddy.id,
+    focusing,
+    sleeping,
+    onBreak,
+    screenFocused: isFocused,
+    onHoboFallback: () => setSpeech(pickLine(focusing ? FOCUS_LINES : idle)),
+  });
 
   useEffect(() => {
     if (focusing) setSpeech(pickLine(FOCUS_LINES));
@@ -83,11 +101,15 @@ export default function FocusScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <HoboScene
-        sleeping={focusing && !paused && !active?.timeUp}
+        sleeping={sleeping}
         equipped={state.equipped}
         look={buddy.look}
-        speech={speech}
-        onPressHobo={() => setSpeech(pickLine(focusing ? FOCUS_LINES : idle))}
+        speech={hobo.speech ?? speech}
+        onPressHobo={hobo.onPressHobo}
+        pose={hobo.pose}
+        placedProps={placed}
+        activeProp={hobo.activeProp}
+        onPressProp={hobo.onPressProp}
       />
 
       <Text style={styles.name}>{name}</Text>

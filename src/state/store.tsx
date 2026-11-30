@@ -31,6 +31,9 @@ import {
   sessionCounters,
 } from './progress';
 import { setSfxEnabled } from '../sound/sfx';
+import { MAX_PLACED_PROPS, findProp } from '../data/props';
+import { ANCHORS, AnchorId } from '../props/types';
+import { canUseProp, freeAnchorFor, isPro } from './pro';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -110,11 +113,14 @@ export interface State {
   firstOpenedAt: number | null; // first use (a brand-new user gets no letter the first week)
   ownedBuddies: string[];
   activeBuddy: string; // who sits on the bench
+  // ---- Phase 2.6: interactive props ----
+  placedProps: Partial<Record<AnchorId, string>>; // anchor -> prop id (Pro props stay here, hidden, if Pro ends)
+  entitlements: { pro: boolean; source: 'dev' | null }; // Phase 4 adds store sources
 }
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -157,6 +163,8 @@ export const initialState: State = {
   firstOpenedAt: null,
   ownedBuddies: [DEFAULT_BUDDY_ID],
   activeBuddy: DEFAULT_BUDDY_ID,
+  placedProps: {},
+  entitlements: { pro: false, source: null },
 };
 
 /** Fills in missing timer fields (Phase 1 timers had only kind/startedAt/endsAt/minutes). */
@@ -215,6 +223,21 @@ function cleanLetters(v: unknown): Letter[] {
   return v.filter((l) => isObj(l) && str(l.id) && Array.isArray(l.lines)).slice(0, MAX_LETTERS) as Letter[];
 }
 
+/** Keeps only valid placements: known anchor, known prop allowed there, each prop once. Pro props are kept even if Pro is off. */
+function cleanPlacedProps(v: unknown): Partial<Record<AnchorId, string>> {
+  const out: Partial<Record<AnchorId, string>> = {};
+  if (!isObj(v)) return out;
+  const seen = new Set<string>();
+  for (const anchor of ANCHORS) {
+    const id = str(v[anchor]);
+    const prop = id ? findProp(id) : undefined;
+    if (!prop || !prop.anchors.includes(anchor) || seen.has(prop.id)) continue;
+    seen.add(prop.id);
+    out[anchor] = prop.id;
+  }
+  return out;
+}
+
 /**
  * Turns whatever was saved on the phone (any old version, or garbage) into a full, valid State.
  * New fields get defaults; old values are kept. Add a new step here for each future version.
@@ -270,6 +293,11 @@ export function migrate(raw: unknown): State {
   // A buddy that no longer exists (or isn't owned) gives the bench back to Sir Reginald
   s.activeBuddy = str(r.activeBuddy) && findBuddy(r.activeBuddy) && s.ownedBuddies.includes(r.activeBuddy) ? r.activeBuddy : DEFAULT_BUDDY_ID;
 
+  // Version 4 -> 5: interactive props and the Pro membership.
+  s.placedProps = cleanPlacedProps(r.placedProps);
+  const e = isObj(r.entitlements) ? r.entitlements : {};
+  s.entitlements = e.pro === true ? { pro: true, source: e.source === 'dev' ? 'dev' : null } : { pro: false, source: null };
+
   s.schemaVersion = SCHEMA_VERSION;
   return s;
 }
@@ -312,7 +340,11 @@ type Action =
   | { type: 'READ_LETTER'; id: string }
   | { type: 'BUY_BUDDY'; id: string; at: number }
   | { type: 'SET_BUDDY'; id: string }
-  | { type: 'OPEN_MYSTERY'; boxId: string; result: MysteryResult; at: number };
+  | { type: 'OPEN_MYSTERY'; boxId: string; result: MysteryResult; at: number }
+  // Interactive props
+  | { type: 'PLACE_PROP'; propId: string; anchor?: AnchorId; replace?: AnchorId }
+  | { type: 'REMOVE_PROP'; anchor: AnchorId }
+  | { type: 'SET_PRO'; on: boolean }; // testing toggle only (Phase 4: real billing)
 
 export type StoreAction = Action;
 
@@ -632,6 +664,41 @@ export function reducer(state: State, action: Action): State {
       next = track(next, action.at, (c) => ({ ...c, spent: c.spent + box.price, mystery: c.mystery + 1 }));
       return checkAchievements(next, action.at);
     }
+
+    // ---- Interactive props ----
+    case 'PLACE_PROP': {
+      const prop = findProp(action.propId);
+      if (!prop || state.active?.kind === 'focus') return state;
+      if (!canUseProp(state, prop)) return state; // Pro prop without Pro
+      const placed = { ...state.placedProps };
+      if (action.replace) {
+        if (!placed[action.replace]) return state;
+        delete placed[action.replace];
+      }
+      if (ANCHORS.some((a) => placed[a] === prop.id)) return state; // each prop at most once
+      const anchor =
+        action.anchor ??
+        (action.replace && prop.anchors.includes(action.replace) ? action.replace : freeAnchorFor({ ...state, placedProps: placed }, prop));
+      if (!anchor || !prop.anchors.includes(anchor) || placed[anchor]) return state; // no room
+      placed[anchor] = prop.id;
+      // The limit counts visible props only (an ex-Pro user can still place the free one)
+      const visible = ANCHORS.filter((a) => {
+        const p = placed[a] ? findProp(placed[a]!) : undefined;
+        return p && canUseProp(state, p);
+      }).length;
+      if (visible > MAX_PLACED_PROPS) return state;
+      return { ...state, placedProps: placed };
+    }
+    case 'REMOVE_PROP': {
+      if (state.active?.kind === 'focus' || !state.placedProps[action.anchor]) return state;
+      const placed = { ...state.placedProps };
+      delete placed[action.anchor];
+      return { ...state, placedProps: placed };
+    }
+    case 'SET_PRO':
+      if (isPro(state) === action.on) return state;
+      // Placements are untouched: Pro props just hide / come back
+      return { ...state, entitlements: action.on ? { pro: true, source: 'dev' } : { pro: false, source: null } };
   }
 }
 

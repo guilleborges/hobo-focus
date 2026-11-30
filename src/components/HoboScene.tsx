@@ -2,10 +2,13 @@
 // Later you can replace this with real illustrations (PNG images).
 
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot } from '../data/catalog';
 import { findAnyDecor } from '../state/decor';
+import { poseArt, propVisual } from '../props/art';
+import { POSES } from '../props/poses';
+import type { AnchorId, HoboPose, PoseDef, PropAnim, PropDef } from '../props/types';
 
 // Sir Reginald's look, used when no buddy is passed in.
 const DEFAULT_LOOK = findBuddy(DEFAULT_BUDDY_ID)!.look;
@@ -17,6 +20,124 @@ interface Props {
   onPressHobo?: () => void;
   height?: number;
   look?: BuddyLook; // the active buddy's hat, colors and beard
+  pose?: HoboPose; // default: 'sleep' when sleeping, else 'sit'
+  placedProps?: { anchor: AnchorId; prop: PropDef }[];
+  activeProp?: { propId: string; anim: PropAnim };
+  onPressProp?: (propId: string) => void;
+}
+
+/** Where each prop anchor sits in the scene (clear of decor slots and the speech bubble). */
+const PROP_SIZE = 48;
+const ANCHOR_STYLE: Record<AnchorId, ViewStyle> = {
+  ground_left: { bottom: 0, left: '16%' },                              // grass, in front of the shelter
+  ground_right: { bottom: 0, right: 34 },                               // grass, in front of the light
+  bench_left: { bottom: 58, left: '50%', marginLeft: -64 - PROP_SIZE / 2 }, // seat, left of the hobo
+  bench_right: { bottom: 58, left: '50%', marginLeft: 64 - PROP_SIZE / 2 }, // seat, right of the hobo
+  sky: { top: 82, left: '30%' },                                        // below the speech bubble
+};
+
+/** A placed prop: tappable, with a small animation while the hobo uses it. */
+function PlacedProp({ anchor, prop, anim, onPress }: { anchor: AnchorId; prop: PropDef; anim: PropAnim; onPress?: (id: string) => void }) {
+  const v = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    v.stopAnimation();
+    if (anim === 'none') {
+      Animated.timing(v, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+      return;
+    }
+    v.setValue(0);
+    const ease = Easing.inOut(Easing.sin);
+    let loop: Animated.CompositeAnimation;
+    if (anim === 'spin') {
+      loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }));
+    } else {
+      const half = anim === 'wiggle' ? 140 : anim === 'bounce' ? 260 : anim === 'glow' ? 600 : 900;
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(v, { toValue: 1, duration: half, easing: ease, useNativeDriver: true }),
+          Animated.timing(v, { toValue: anim === 'wiggle' ? -1 : 0, duration: anim === 'wiggle' ? half * 2 : half, easing: ease, useNativeDriver: true }),
+          ...(anim === 'wiggle' ? [Animated.timing(v, { toValue: 0, duration: half, easing: ease, useNativeDriver: true })] : []),
+        ]),
+      );
+    }
+    loop.start();
+    return () => loop.stop();
+  }, [anim, v]);
+
+  const transform: any[] = [];
+  if (anim === 'wiggle') transform.push({ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] }) });
+  if (anim === 'bounce') transform.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) });
+  if (anim === 'float') transform.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) });
+  if (anim === 'spin') transform.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) });
+  if (anim === 'glow') transform.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) });
+
+  const visual = propVisual(prop, anim !== 'none');
+  return (
+    <Pressable
+      onPress={onPress ? () => onPress(prop.id) : undefined}
+      disabled={!onPress}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={prop.name}
+      style={[styles.prop, ANCHOR_STYLE[anchor]]}
+    >
+      {anim === 'glow' && (
+        <Animated.View style={[styles.propGlow, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.7] }) }]} />
+      )}
+      <Animated.View style={{ transform }}>
+        {visual.kind === 'image' ? (
+          <Image source={visual.source} style={styles.propImage} resizeMode="contain" />
+        ) : (
+          <Text style={styles.propEmoji}>{visual.emoji}</Text>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** Loops the pose's body motion (bob / sway / hop / shake / lean). Returns transforms. */
+function useBodyMotion(body: PoseDef['body']) {
+  const m = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    m.stopAnimation();
+    if (body === 'none') {
+      Animated.timing(m, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      return;
+    }
+    if (body === 'lean') {
+      // Tilt over smoothly and hold it.
+      Animated.timing(m, { toValue: 1, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      return;
+    }
+    const half = body === 'shake' ? 70 : body === 'hop' ? 220 : body === 'sway' ? 700 : 450;
+    const ease = Easing.inOut(Easing.sin);
+    const loop = Animated.loop(
+      Animated.sequence(
+        body === 'sway' || body === 'shake'
+          ? [
+              Animated.timing(m, { toValue: 1, duration: half, easing: ease, useNativeDriver: true }),
+              Animated.timing(m, { toValue: -1, duration: half * 2, easing: ease, useNativeDriver: true }),
+              Animated.timing(m, { toValue: 0, duration: half, easing: ease, useNativeDriver: true }),
+            ]
+          : [
+              Animated.timing(m, { toValue: 1, duration: half, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(m, { toValue: 0, duration: half, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              ...(body === 'hop' ? [Animated.delay(160)] : []),
+            ],
+      ),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [body, m]);
+
+  // All motion styles stay wired up (so switching poses never jumps); only the active one moves m.
+  const r = { inputRange: [-1, 0, 1] };
+  return [
+    { translateY: m.interpolate({ ...r, outputRange: body === 'hop' ? [0, 0, -12] : body === 'bob' ? [0, 0, -4] : [0, 0, 0] }) },
+    { translateX: m.interpolate({ ...r, outputRange: body === 'shake' ? [-2, 0, 2] : [0, 0, 0] }) },
+    { rotate: m.interpolate({ ...r, outputRange: body === 'sway' ? ['-6deg', '0deg', '6deg'] : body === 'lean' ? ['0deg', '0deg', '-7deg'] : ['0deg', '0deg', '0deg'] }) },
+  ];
 }
 
 function skyColors(hour: number) {
@@ -60,9 +181,34 @@ function Hat({ look }: { look: BuddyLook }) {
   }
 }
 
-export default function HoboScene({ sleeping, equipped, speech, onPressHobo, height = 300, look = DEFAULT_LOOK }: Props) {
+export default function HoboScene({
+  sleeping,
+  equipped,
+  speech,
+  onPressHobo,
+  height = 300,
+  look = DEFAULT_LOOK,
+  pose,
+  placedProps,
+  activeProp,
+  onPressProp,
+}: Props) {
   const breathe = useRef(new Animated.Value(0)).current;
   const zzz = useRef(new Animated.Value(0)).current;
+  const badgeFade = useRef(new Animated.Value(0)).current;
+
+  const poseId: HoboPose = pose ?? (sleeping ? 'sleep' : 'sit');
+  const poseDef = POSES[poseId];
+  const eyesClosed = poseDef.eyes === 'closed';
+  const bodyMotion = useBodyMotion(poseDef.body);
+  const poseImage = poseArt(poseId);
+
+  // Badge fades in/out when the pose changes (keeps the last emoji while fading out).
+  const lastBadge = useRef(poseDef.badge);
+  if (poseDef.badge) lastBadge.current = poseDef.badge;
+  useEffect(() => {
+    Animated.timing(badgeFade, { toValue: poseDef.badge ? 1 : 0, duration: 220, useNativeDriver: true }).start();
+  }, [poseDef.badge, badgeFade]);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -76,12 +222,12 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
   }, [sleeping, breathe]);
 
   useEffect(() => {
-    if (!sleeping) return;
+    if (poseId !== 'sleep') return;
     zzz.setValue(0);
     const loop = Animated.loop(Animated.timing(zzz, { toValue: 1, duration: 2400, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [sleeping, zzz]);
+  }, [poseId, zzz]);
 
   const { sky, far } = skyColors(new Date().getHours());
   const night = sky === '#2E3557';
@@ -134,15 +280,30 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
         <Text style={styles.seatEmoji}>{emoji('seat')}</Text>
       )}
 
+      {/* Placed props (behind the hobo so he stays tappable) */}
+      {placedProps?.map(({ anchor, prop }) => (
+        <PlacedProp
+          key={anchor}
+          anchor={anchor}
+          prop={prop}
+          anim={activeProp?.propId === prop.id ? activeProp.anim : 'none'}
+          onPress={onPressProp}
+        />
+      ))}
+
       {/* The hobo */}
       <Pressable onPress={onPressHobo} style={styles.hoboWrap} hitSlop={20}>
+        <Animated.View style={{ alignItems: 'center', transform: bodyMotion }}>
+        {poseImage ? (
+          <Animated.Image source={poseImage} style={[styles.poseImage, { transform: [{ scaleY: bodyScale }] }]} resizeMode="contain" />
+        ) : (
         <Animated.View style={{ alignItems: 'center', transform: [{ scaleY: bodyScale }] }}>
           {/* Hat (beanie, top hat, cap, or just hair) */}
           <Hat look={look} />
           {/* Head */}
           <View style={[styles.head, { backgroundColor: look.skinTone }]}>
             <View style={styles.eyes}>
-              {sleeping ? (
+              {eyesClosed ? (
                 <>
                   <View style={styles.eyeClosed} />
                   <View style={styles.eyeClosed} />
@@ -171,10 +332,16 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
             <View style={styles.boot} />
           </View>
         </Animated.View>
+        )}
+        {/* Pose badge, by his hands */}
+        <Animated.View pointerEvents="none" style={[styles.badge, { opacity: badgeFade, transform: [{ scale: badgeFade.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+          <Text style={styles.badgeText}>{lastBadge.current}</Text>
+        </Animated.View>
+        </Animated.View>
       </Pressable>
 
       {/* Zzz */}
-      {sleeping && (
+      {poseId === 'sleep' && (
         <Animated.Text
           style={[
             styles.zzz,
@@ -243,6 +410,14 @@ const styles = StyleSheet.create({
   legs: { flexDirection: 'row', gap: 10, marginTop: -2 },
   boot: { width: 22, height: 18, backgroundColor: '#2F2A26', borderRadius: 6 },
   toe: { position: 'absolute', right: -1, top: 4, width: 6, height: 6, borderRadius: 3, backgroundColor: '#E9B98F' },
+
+  prop: { position: 'absolute', width: PROP_SIZE, height: PROP_SIZE, alignItems: 'center', justifyContent: 'center' },
+  propEmoji: { fontSize: 32 },
+  propImage: { width: PROP_SIZE, height: PROP_SIZE },
+  propGlow: { position: 'absolute', width: PROP_SIZE + 8, height: PROP_SIZE + 8, borderRadius: (PROP_SIZE + 8) / 2, backgroundColor: '#FFE38A' },
+  poseImage: { width: 160, height: 200 },
+  badge: { position: 'absolute', bottom: 18, right: -26, width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 20 },
 
   zzz: { position: 'absolute', bottom: 170, left: '58%', fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
   bubble: { position: 'absolute', top: 14, left: 14, right: 80, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 10 },

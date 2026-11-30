@@ -187,6 +187,21 @@ Scene is ~430x320dp; keep the important stuff in the middle 360dp (phones crop t
 | Favicon (web only) | `assets/favicon.png` | 48x48 | yes |
 App icon idea: Sir Reginald's head with red beanie + monocle, asleep, a tiny tomato-timer "Z" bubble. No text.
 
+### Props & poses (interactive props, spec `docs/specs/interactive-props.md`)
+Props sit at 5 scene anchors (ground left/right, bench left/right, sky) in a 48dp box; poses swap the whole character. Until a file exists the code shows the prop emoji / the drawn placeholder hobo (`src/props/art.ts`), so art can arrive one piece at a time.
+
+| Asset | Filename | @3x px | Transp. |
+|---|---|---|---|
+| Prop, idle frame | `assets/props/<propId>.png` e.g. `harmonica.png` | 144x144 | yes |
+| Prop, in-use frame (optional: glowing, open, lit...) | `assets/props/<propId>_active.png` | 144x144 | yes |
+| Pose (full character) | `assets/poses/<pose>.png` e.g. `read.png` (later per buddy: `<buddyId>_<pose>.png`) | 480x600 | yes |
+| Spot list thumbnail | `assets/props/thumbs/<propId>.png` | 384x384 | yes |
+
+- **Prop ids:** exactly the `id` in `src/data/props.ts`. Draw the prop "sitting" on the canvas bottom (ground/bench props) or centered (sky props), with the small ground shadow for ground/bench.
+- **Poses (14):** `sit`, `sleep`, `read`, `play_music`, `eat`, `drink`, `wave`, `dance`, `stretch`, `pet`, `warm_hands`, `point`, `celebrate`, `sulk`. Same canvas and seat line (85% down) as buddy poses so swaps don't jump. Hands should be empty or hold a generic shape: the prop itself is drawn separately. Keep `sulk` comic (arms crossed, puff of steam), never sad.
+- **Motion is code, not art:** body bob/sway/hop/shake/lean and prop wiggle/bounce/glow/spin/float are transforms, so one still frame per pose/prop is enough.
+- After adding a file, add one `require` line in `src/props/art.ts` (`PROP_ART` / `POSE_ART`).
+
 ---
 
 ## 5. Technical export rules (Expo / Android)

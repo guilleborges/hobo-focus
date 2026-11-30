@@ -46,6 +46,8 @@ Decisions already made with the owner: Pro subscription + a few one-time purchas
 | Focus Together: bigger/private rooms with custom names | Pro | Costs server money |
 | Cloud sync and backup | Pro | Costs server money; free keeps local saves + manual backup file |
 | Real illustrations | Free | Everyone gets the nice art |
+| Interactive props (Phase 2.6): 1 free teaser prop | Free | Shows everyone the feature |
+| Interactive props: all other props (hobo uses them: pose, line, sound) | Pro | New cosmetic fun, never sold for caps; existing cap decor stays free and static. See `interactive-props.md` |
 | Wardrobe and tools (hats, coats, props): base set for caps | Free | Earnable |
 | Wardrobe: "Sunday Best" line (monocle, velvet cape, gold cane) | Pro | Exclusive cosmetic, not for caps |
 | Pro-only outfits for every buddy (1 each) | Pro | Cosmetic |

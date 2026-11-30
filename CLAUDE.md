@@ -61,5 +61,6 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - [x] **Phase 1:** focus timer, breaks, strict mode, gifts and trash, bottle caps, shop and decor, basic stats, settings
 - [x] **Phase 2 (Expo Go):** timer-end notifications, count-up and "keep going" modes, auto cycles and long breaks, pause; to-do list with tags, due dates and subtasks; stats by day/week/month/year and by tag; daily and weekly quests, achievements, monthly goal; weekly cardboard letter; collectible hobo buddies; seasonal items and mystery boxes; style guide
 - [ ] **Phase 2.5 (sound):** sound effects through `src/sound/sfx.ts` (expo-audio), ambient sounds (snoring, harmonica, rain on cardboard, pigeons) with mixer and presets, sleep-timer fade, sound on/off in Settings
+- [ ] **Phase 2.6 (interactive props):** data-driven props placed in the scene that the hobo uses (poses, lines, sounds), 1 free teaser + Pro props, `isPro` entitlement with a "Pro (testing)" toggle in Settings (spec: `docs/specs/interactive-props.md`)
 - [ ] **Phase 3 (development build):** home screen widgets, app blocking, floating timer, export scene as wallpaper, custom backgrounds and color palettes, alternate app icons
 - [ ] **Phase 4:** Focus Together rooms and cloud sync (backend), Pro subscription and paid items (Google Play Billing), real illustrations, Play Store release

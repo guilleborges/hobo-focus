@@ -3,11 +3,14 @@
 
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
+import { MAX_PLACED_PROPS, PROPS } from '../data/props';
+import { AnchorId, PropDef } from '../props/types';
+import { anchorOf, canUseProp, freeAnchorFor, visibleProps } from '../state/pro';
 import { SEASONAL_DECOR, currentCollection, isAvailable } from '../data/seasonal';
 import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName, activePronouns } from '../state/buddy';
@@ -32,6 +35,42 @@ export default function ShopScreen() {
   const items: Decor[] = [...seasonal, ...DECOR.filter((d) => d.slot === slot)];
   const inSeason = SEASONAL_DECOR.some((d) => isAvailable(d, today));
   const collection = currentCollection(today);
+
+  // ---- Props ----
+  const focusing = state.active?.kind === 'focus'; // read-only while focusing ("Rearranging after the session.")
+  const shown = visibleProps(state);
+  const sortedProps = [...PROPS.filter((p) => !p.pro), ...PROPS.filter((p) => p.pro)]; // free prop first
+  const [club, setClub] = useState<PropDef | null>(null); // "Private Club" sheet for a locked prop
+  const [swap, setSwap] = useState<{ prop: PropDef; anchors: AnchorId[] } | null>(null); // "replace which?" sheet
+
+  const placeProp = (prop: PropDef) => {
+    const now = latest.current;
+    if (now.active?.kind === 'focus') return;
+    if (!canUseProp(now, prop)) {
+      setClub(prop);
+      return;
+    }
+    const direct: StoreAction = { type: 'PLACE_PROP', propId: prop.id };
+    if (freeAnchorFor(now, prop) && reducer(now, direct) !== now) {
+      dispatch(direct);
+      playSfx('button_tap');
+      return;
+    }
+    // No room: ask which placed prop to replace (only the swaps the store would accept)
+    const anchors = (Object.keys(now.placedProps) as AnchorId[]).filter(
+      (a) => reducer(now, { type: 'PLACE_PROP', propId: prop.id, replace: a }) !== now,
+    );
+    if (anchors.length === 0) {
+      Alert.alert('No room in the park', 'That spot is taken. Remove a prop first.');
+      return;
+    }
+    setSwap({ prop, anchors });
+  };
+
+  const removeProp = (anchor: AnchorId) => {
+    if (latest.current.active?.kind === 'focus') return;
+    dispatch({ type: 'REMOVE_PROP', anchor });
+  };
 
   const buy = (d: Decor) => {
     if (!canBuyNow(d, Date.now())) {
@@ -103,7 +142,14 @@ export default function ShopScreen() {
       </View>
       <Text style={styles.sub}>Decorate {activeName(state)}'s corner of the park.</Text>
 
-      <HoboScene sleeping={false} equipped={state.equipped} look={activeBuddy(state).look} height={220} />
+      <HoboScene
+        sleeping={false}
+        equipped={state.equipped}
+        look={activeBuddy(state).look}
+        height={220}
+        pose="sit"
+        placedProps={shown}
+      />
 
       {/* Mystery boxes */}
       <Text style={styles.h2}>Mystery Boxes</Text>
@@ -173,6 +219,123 @@ export default function ShopScreen() {
         );
       })}
 
+      {/* Props: things the hobo uses. 1 free, the rest for Club (Pro) members. */}
+      <Text style={styles.h2}>Props</Text>
+      <Text style={styles.sub}>
+        {focusing ? 'Rearranging after the session.' : `${activeName(state)} uses these. Up to ${MAX_PLACED_PROPS} in the park.`}
+      </Text>
+      {sortedProps.map((prop) => {
+        const anchor = anchorOf(state, prop.id);
+        const usable = canUseProp(state, prop);
+        const resting = !!anchor && !usable; // ex-Pro: hidden, spot remembered
+        return (
+          <Pressable
+            key={prop.id}
+            style={[styles.card, !usable && styles.cardLocked]}
+            onPress={() => !usable && !focusing && setClub(prop)}
+            accessibilityLabel={`${prop.name}${usable ? '' : ', Pro'}`}
+          >
+            <Text style={styles.emoji}>{prop.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              {anchor && usable && (
+                <View style={[styles.badge, { backgroundColor: C.green }]}>
+                  <Text style={styles.badgeText}>In the park</Text>
+                </View>
+              )}
+              <Text style={styles.name}>{prop.name}</Text>
+              <Text style={styles.blurb}>{prop.blurb}</Text>
+              {resting && <Text style={styles.leaves}>Resting until you rejoin the Club.</Text>}
+            </View>
+            {!usable ? (
+              <View style={styles.proCol}>
+                <View style={styles.pro}>
+                  <Text style={styles.proText}>🧐 Pro</Text>
+                </View>
+                {resting && !focusing && (
+                  <Pressable hitSlop={8} onPress={() => removeProp(anchor)}>
+                    <Text style={styles.removeSmall}>Remove</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : anchor ? (
+              <Pressable style={[styles.btn, styles.btnUse, focusing && { opacity: 0.45 }]} disabled={focusing} onPress={() => removeProp(anchor)}>
+                <Text style={[styles.btnText, { color: C.ink }]}>Remove</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={[styles.btn, focusing && { opacity: 0.45 }]} disabled={focusing} onPress={() => placeProp(prop)}>
+                <Text style={styles.btnText}>Place</Text>
+              </Pressable>
+            )}
+          </Pressable>
+        );
+      })}
+
+      {/* Sir Reginald's Private Club: soft paywall for locked props (never during focus) */}
+      <Modal visible={!!club && !focusing} transparent animationType="slide" onRequestClose={() => setClub(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setClub(null)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
+            {club && (
+              <Text style={styles.sheetProp}>
+                {club.emoji} {club.name}
+              </Text>
+            )}
+            <Text style={styles.sheetBody}>Members only. The doorman is a pigeon, but he is very strict.</Text>
+            <Text style={styles.sheetNote}>Pro (testing): real membership arrives later.</Text>
+            <Pressable style={[styles.btn, styles.sheetBtn]} onPress={() => setClub(null)}>
+              <Text style={styles.btnText}>Maybe later</Text>
+            </Pressable>
+            {__DEV__ && (
+              <Pressable
+                style={[styles.btn, styles.btnUse, styles.sheetBtn]}
+                onPress={() => {
+                  setClub(null);
+                  router.push('/settings');
+                }}
+              >
+                <Text style={[styles.btnText, { color: C.ink }]}>Open Settings</Text>
+              </Pressable>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* No room: pick which placed prop to replace */}
+      <Modal visible={!!swap && !focusing} transparent animationType="slide" onRequestClose={() => setSwap(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setSwap(null)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.sheetTitle}>The park is full</Text>
+            <Text style={styles.sheetBody}>Swap {swap?.prop.name} for which one?</Text>
+            {swap?.anchors.map((a) => {
+              const id = state.placedProps[a];
+              const old = PROPS.find((p) => p.id === id);
+              return (
+                <Pressable
+                  key={a}
+                  style={[styles.btn, styles.btnUse, styles.sheetBtn]}
+                  onPress={() => {
+                    const now = latest.current;
+                    const action: StoreAction = { type: 'PLACE_PROP', propId: swap.prop.id, replace: a };
+                    if (reducer(now, action) !== now) {
+                      dispatch(action);
+                      playSfx('button_tap');
+                    }
+                    setSwap(null);
+                  }}
+                >
+                  <Text style={[styles.btnText, { color: C.ink }]}>
+                    {old ? `${old.emoji} ${old.name}` : 'Empty spot'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable style={[styles.btn, styles.sheetBtn]} onPress={() => setSwap(null)}>
+              <Text style={styles.btnText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {opened && (
         <MysteryModal
           box={opened.box}
@@ -217,4 +380,16 @@ const styles = StyleSheet.create({
   btnOn: { backgroundColor: C.green },
   btnUse: { backgroundColor: 'transparent', borderWidth: 2, borderColor: C.line },
   btnText: { color: '#fff', fontWeight: '800' },
+  cardLocked: { opacity: 0.85 },
+  proCol: { alignItems: 'center', gap: 6 },
+  pro: { backgroundColor: C.cap, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  proText: { color: '#fff', fontWeight: '800' },
+  removeSmall: { color: C.inkSoft, fontWeight: '700', fontSize: 12 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },
+  sheetTitle: { fontSize: 20, fontWeight: '800', color: C.ink },
+  sheetProp: { fontSize: 18, fontWeight: '700', color: C.ink },
+  sheetBody: { fontSize: 15, color: C.ink },
+  sheetNote: { fontSize: 12, color: C.inkSoft },
+  sheetBtn: { marginTop: 6, paddingVertical: 12 },
 });
