@@ -6,8 +6,9 @@ import { ACHIEVEMENTS, Achievement } from '../data/achievements';
 import { BUDDIES } from '../data/buddies';
 import { DECOR, SLOT_LABELS, Slot, findGift } from '../data/catalog';
 import { clampMonthlyGoal, monthlyGoalReward, suggestMonthlyGoal } from '../data/goals';
-import { DAILY_QUESTS, DAILY_QUEST_COUNT, Quest, QuestPeriod, WEEKLY_QUESTS, WEEKLY_QUEST_COUNT, dayKey, findQuest, pickQuests, weekKey } from '../data/quests';
-import { LetterText, WeekStats, writeLetter } from '../data/letters';
+import { DAILY_QUESTS, DAILY_QUEST_COUNT, Quest, QuestPeriod, WEEKLY_QUESTS, WEEKLY_QUEST_COUNT, findQuest, pickQuests } from '../data/quests';
+import { DAYS_FULL_MON_FIRST, dayKey, monthKey as monthKeyOf, weekKey } from '../utils/dates';
+import { LetterText, MAX_LETTERS, WeekStats, writeLetter } from '../data/letters';
 import { aggregate, periodRange, periodTitle, sessionsInPeriod, streakDays } from '../stats/aggregate';
 import { activeBuddy, activeName } from './buddy';
 import type { Session, State } from './store';
@@ -293,10 +294,7 @@ export function checkAchievements(s: State, at: number): State {
 // ---------------------------------------------------------------------------
 
 /** '2026-11' for any moment in November 2026 (local time). */
-export const monthKey = (at: number) => {
-  const d = new Date(at);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+export const monthKey = (at: number) => monthKeyOf(at);
 
 export interface GoalStatus {
   month: string;
@@ -335,7 +333,6 @@ export interface Letter extends LetterText {
   read: boolean;
 }
 
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** Numbers for the week that contains `anchor`. */
 export function weekStats(s: Pick<State, 'sessions' | 'tags'>, anchor: number): WeekStats {
@@ -350,7 +347,7 @@ export function weekStats(s: Pick<State, 'sessions' | 'tags'>, anchor: number): 
   return {
     minutes: st.totalMinutes,
     sessions: st.successCount,
-    bestDay: st.bestIndex >= 0 ? DAY_NAMES[st.bestIndex] : null,
+    bestDay: st.bestIndex >= 0 ? DAYS_FULL_MON_FIRST[st.bestIndex] : null,
     topTag: top ? (s.tags.find((t) => t.id === top.tagId)?.name ?? null) : null,
     bestItem: bestItem?.name ?? null,
     prevMinutes: aggregate(s.sessions, 'week', prevAnchor).totalMinutes,
@@ -382,5 +379,5 @@ export function maybeWriteLetter(s: State, at: number): State {
     read: false,
     ...writeLetter(buddy.id, weekStats(s, lastWeek), id),
   };
-  return { ...next, letters: [letter, ...s.letters].slice(0, 104), letterPopup: id };
+  return { ...next, letters: [letter, ...s.letters].slice(0, MAX_LETTERS), letterPopup: id };
 }

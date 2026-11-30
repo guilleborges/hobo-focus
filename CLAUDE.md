@@ -46,16 +46,20 @@ npm run typecheck    # TypeScript check
 Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 
 ## Code map
-- `App.tsx`: top bar plus a simple tab switcher (move to Expo Router when screens are added in Phase 2)
-- `src/data/catalog.ts`: items, decor, prices, loot odds
-- `src/data/quotes.ts`: hobo lines
-- `src/state/store.tsx`: saved state (reducer + AsyncStorage)
-- `src/state/timer.tsx`: timer engine, rewards, strict mode
-- `src/components/`: HoboScene (placeholder art), RewardModal
-- `src/screens/`: Bench (Focus), Stash, Spot (Shop), Log
+- `src/app/`: routes (Expo Router). `_layout.tsx` = providers, top bar, global modals; `(tabs)/` = Bench, Tasks, Stash, Spot, Log; stack screens: quests (The Business Plan), achievements, buddies, letters, settings
+- `src/screens/`: the screen components the routes render
+- `src/components/`: HoboScene (placeholder art), modals (reward, achievement, mystery box, letter), task editor, pickers
+- `src/state/store.tsx`: saved state (reducer + AsyncStorage, `migrate()` for old saves, never saves before a successful load)
+- `src/state/timer.tsx`: timer engine (countdown, stopwatch, keep going, pause, breaks), rewards, strict mode
+- `src/state/notify.ts`: local notifications; `progress.ts`: quests, achievements, goal, letters; `buddy.ts`, `decor.ts`: helpers
+- `src/data/`: game data (catalog, seasonal, mystery boxes, buddies, quests, achievements, goals, tuning numbers, quotes, letters)
+- `src/stats/aggregate.ts`: stats math; `src/tasks/logic.ts`: task dates and repeats
+- `src/sound/sfx.ts`: THE place where sound gets added (all sound events already call `playSfx`)
+- `docs/specs/`: feature specs; `docs/style-guide.md`: art brief for the illustration phase
 
 ## Roadmap (parity with Cat On Chair)
 - [x] **Phase 1:** focus timer, breaks, strict mode, gifts and trash, bottle caps, shop and decor, basic stats, settings
-- [ ] **Phase 2 (Expo Go):** timer-end notifications, count-up and "keep going" modes, auto cycles and long breaks, pause; to-do list with tags, due dates and subtasks; stats by day/week/month/year and by tag; daily and weekly quests, achievements, monthly goal; weekly cardboard letter; ambient sounds with mixer; collectible hobo buddies; seasonal items and mystery boxes
+- [x] **Phase 2 (Expo Go):** timer-end notifications, count-up and "keep going" modes, auto cycles and long breaks, pause; to-do list with tags, due dates and subtasks; stats by day/week/month/year and by tag; daily and weekly quests, achievements, monthly goal; weekly cardboard letter; collectible hobo buddies; seasonal items and mystery boxes; style guide
+- [ ] **Phase 2.5 (sound):** sound effects through `src/sound/sfx.ts` (expo-audio), ambient sounds (snoring, harmonica, rain on cardboard, pigeons) with mixer and presets, sleep-timer fade, sound on/off in Settings
 - [ ] **Phase 3 (development build):** home screen widgets, app blocking, floating timer, export scene as wallpaper, custom backgrounds and color palettes, alternate app icons
 - [ ] **Phase 4:** Focus Together rooms and cloud sync (backend), Pro subscription and paid items (Google Play Billing), real illustrations, Play Store release

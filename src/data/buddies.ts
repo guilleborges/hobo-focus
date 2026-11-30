@@ -16,6 +16,7 @@ export interface Buddy {
   id: string;
   name: string; // default name; the user may rename
   price: number; // bottle caps; 0 = owned from the start
+  pronoun: 'he' | 'she';
   personality: string;
   look: BuddyLook;
   lines: string[]; // personal idle lines; fall back to shared quotes
@@ -28,6 +29,7 @@ export const BUDDIES: Buddy[] = [
     id: 'reginald',
     name: 'Sir Reginald',
     price: 0,
+    pronoun: 'he',
     personality: 'A gentleman of leisure with big plans and a secret taste for caviar.',
     // Keeps the red beanie he has always worn in the app (owner decision).
     look: { emoji: '🧶', hatStyle: 'beanie', hatColor: '#c44536', coatColor: '#6b5440', beardColor: '#9a9184', skinTone: '#e9b98f' },
@@ -43,6 +45,7 @@ export const BUDDIES: Buddy[] = [
     id: 'tony',
     name: 'Little Tony',
     price: 600, // ~5–6 days
+    pronoun: 'he',
     personality: 'Tiny, ambitious, always in a tie. Has a five-year plan for every five minutes.',
     look: { emoji: '👔', hatStyle: 'cap', hatColor: '#c0392b', coatColor: '#2c3e50', beardColor: 'transparent', skinTone: '#c68642' },
     lines: [
@@ -56,6 +59,7 @@ export const BUDDIES: Buddy[] = [
     id: 'doug',
     name: 'Captain Doug',
     price: 1200, // ~11 days
+    pronoun: 'he',
     personality: 'Sails a shopping cart across the park and calls every puddle an ocean.',
     look: { emoji: '⚓', hatStyle: 'cap', hatColor: '#f5f5f5', coatColor: '#1f4e79', beardColor: '#d9d9d9', skinTone: '#f1c27d' },
     lines: [
@@ -70,6 +74,7 @@ export const BUDDIES: Buddy[] = [
     id: 'gus',
     name: 'Professor Gus',
     price: 1600, // ~2 weeks (the "mid" buddy)
+    pronoun: 'he',
     personality: 'Has a theory about everything, and a chalkboard made from a pizza box.',
     look: { emoji: '🧪', hatStyle: 'none', hatColor: 'transparent', coatColor: '#7f8c5a', beardColor: '#f0f0f0', skinTone: '#8d5524' },
     lines: [
@@ -84,6 +89,7 @@ export const BUDDIES: Buddy[] = [
     id: 'marmalade',
     name: 'Lady Marmalade Pemberton',
     price: 3000, // ~4 weeks
+    pronoun: 'she',
     personality: 'A retired "opera star" who performs encores nobody asked for.',
     look: { emoji: '🎭', hatStyle: 'beanie', hatColor: '#8e44ad', coatColor: '#d35400', beardColor: 'transparent', skinTone: '#ffdbac' },
     lines: [
@@ -97,6 +103,7 @@ export const BUDDIES: Buddy[] = [
     id: 'fifi',
     name: 'Duchess Fifi',
     price: 5000, // ~6–7 weeks (the most expensive)
+    pronoun: 'she',
     personality: 'Only drinks tap water "from a crystal can" and expects a red carpet on every curb.',
     look: { emoji: '💎', hatStyle: 'tophat', hatColor: '#f8c8dc', coatColor: '#ecf0f1', beardColor: 'transparent', skinTone: '#e0ac69' },
     lines: [
@@ -108,5 +115,19 @@ export const BUDDIES: Buddy[] = [
     ],
   },
 ];
+
+/** Pronoun words for a buddy, so text fits whoever is on the bench. */
+export function pronouns(b: Pick<Buddy, 'pronoun'>) {
+  const she = b.pronoun === 'she';
+  return {
+    he: she ? 'she' : 'he',
+    him: she ? 'her' : 'him',
+    his: she ? 'her' : 'his',
+    He: she ? 'She' : 'He',
+    His: she ? 'Her' : 'His',
+    man: she ? 'woman' : 'man',
+    gentleman: she ? 'lady' : 'gentleman',
+  };
+}
 
 export const findBuddy = (id: string) => BUDDIES.find((b) => b.id === id);

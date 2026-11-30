@@ -24,13 +24,13 @@ export type MysteryResult =
   | { kind: 'decor'; decorId: string }
   | { kind: 'refund'; decorId: string; caps: number };
 
-// Dumpster Surprise, 25 caps. Gifts 90%, decor 10%. EV ≈ 20 caps (~82%).
+// Lost & Found Crate, 25 caps (id stays 'dumpster': saves reference it). Gifts 90%, decor 10%. EV ≈ 20 caps (~82%).
 export const DUMPSTER: MysteryBox = {
   id: 'dumpster',
-  name: 'Dumpster Surprise',
+  name: 'Lost & Found Crate',
   emoji: '🗑️',
   price: 25,
-  blurb: 'Hand-picked by Sir Reginald. Mostly by hand.',
+  blurb: "Hand-picked from the city's finest lost-and-found bins.",
   gifts: [
     { giftId: 'sandwich', weight: 11 },
     { giftId: 'sock', weight: 11 },

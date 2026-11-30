@@ -4,6 +4,7 @@
 
 import { DECOR, Decor } from '../data/catalog';
 import { SEASONAL_DECOR, SeasonalDecor, findSeasonalDecor, isAvailable } from '../data/seasonal';
+import { MONTH_NAMES } from '../utils/dates';
 
 export const ALL_DECOR: Decor[] = [...DECOR, ...SEASONAL_DECOR];
 
@@ -18,11 +19,16 @@ export function canBuyNow(d: Decor, at: number): boolean {
   return isSeasonal(d) ? isAvailable(d, new Date(at)) : true;
 }
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
 /** Badge text, e.g. "Limited: December" or "Limited: January/February". */
 export function limitedLabel(d: SeasonalDecor): string {
   return `Limited: ${d.months.map((m) => MONTH_NAMES[m - 1]).join('/')}`;
+}
+
+/** "Leaves today" / "Leaves tomorrow" / "Leaves in N days", from daysLeftInSeason(). */
+export function leavesLabel(days: number): string {
+  if (days <= 1) return 'Leaves today';
+  if (days === 2) return 'Leaves tomorrow';
+  return `Leaves in ${days} days`;
 }
 
 /** Whole days left before a seasonal item leaves the shop (counting today). */

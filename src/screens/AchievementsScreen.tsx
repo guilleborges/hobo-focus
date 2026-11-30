@@ -13,7 +13,7 @@ export default function AchievementsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Honorary Titles" sub={`${got} of ${ACHIEVEMENTS.length} earned. Each one pays caps, once.`} />
+      <ScreenHeader title="Honorary Titles" sub={`${got} of ${ACHIEVEMENTS.length} earned. Each one pays bottle caps, once.`} />
       {ACHIEVEMENTS.map((a) => {
         const at = state.achievements[a.id];
         const unlocked = at !== undefined;

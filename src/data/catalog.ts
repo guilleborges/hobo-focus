@@ -45,7 +45,7 @@ export const DECOR: Decor[] = [
   { id: 'barrel', name: 'Fire Barrel', emoji: '🔥', slot: 'light', price: 90, blurb: 'The neighborhood social club.' },
   { id: 'lights', name: 'String Lights', emoji: '✨', slot: 'light', price: 200, blurb: 'Borrowed from a Christmas tree. Permanently.' },
   // Floor
-  { id: 'newspaper', name: 'Yesterday’s News', emoji: '📰', slot: 'floor', price: 15, blurb: 'He stays informed AND warm.' },
+  { id: 'newspaper', name: "Yesterday's News", emoji: '📰', slot: 'floor', price: 15, blurb: 'Reads it daily. Same issue. Very thorough.' },
   { id: 'rug', name: 'Welcome Mat', emoji: '🧶', slot: 'floor', price: 70, blurb: 'Says "WELCOME". Means it.' },
   { id: 'persian', name: '"Persian" Rug', emoji: '🟥', slot: 'floor', price: 180, blurb: 'Persian like the cat. It has fur on it.' },
   // Extras
@@ -75,7 +75,7 @@ export const GIFTS: Gift[] = [
 
 export const TRASH: Gift[] = [
   { id: 'peel', name: 'Banana Peel', emoji: '🍌', value: 1, rarity: 'trash', blurb: 'You gave up. He slipped on this.' },
-  { id: 'wetpaper', name: 'Soggy Newspaper', emoji: '🧻', value: 1, rarity: 'trash', blurb: 'Yesterday’s news, today’s regret.' },
+  { id: 'wetpaper', name: 'Soggy Newspaper', emoji: '🧻', value: 1, rarity: 'trash', blurb: "Yesterday's news, today's regret." },
   { id: 'rat', name: 'An Angry Rat', emoji: '🐀', value: 0, rarity: 'trash', blurb: 'He did not ask for this rat.' },
   { id: 'gum', name: 'Pre-Chewed Gum', emoji: '🫧', value: 0, rarity: 'trash', blurb: 'Flavor: gone.' },
 ];

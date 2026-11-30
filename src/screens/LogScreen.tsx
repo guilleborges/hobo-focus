@@ -25,6 +25,7 @@ export default function LogScreen() {
   const [period, setPeriod] = useState<Period>('week');
   const [anchor, setAnchor] = useState(() => Date.now()); // any moment inside the shown period
   const now = Date.now();
+  const streak = streakDays(state.sessions, now);
   const atLatest = isCurrentPeriod(period, anchor, now) || anchor > now;
 
   const tagsById = useMemo(() => new Map(state.tags.map((t) => [t.id, t])), [state.tags]);
@@ -53,12 +54,12 @@ export default function LogScreen() {
           <Text style={{ fontSize: 22 }}>⚙️</Text>
         </Pressable>
       </View>
-      <Text style={styles.streak}>🔥 {streakDays(state.sessions, now)}-day streak</Text>
+      <Text style={styles.streak}>{streak > 0 ? `🔥 ${streak}-day streak` : 'No streak yet. The bench is patient.'}</Text>
 
       {/* Quests, titles and letters open above the tabs */}
       <View style={styles.links}>
         <Pressable style={styles.link} onPress={() => router.push('/quests')}>
-          <Text style={styles.linkText}>📜 Plan{toClaim > 0 ? ` (${toClaim})` : ''}</Text>
+          <Text style={styles.linkText}>📜 The Business Plan{toClaim > 0 ? ` (${toClaim})` : ''}</Text>
         </Pressable>
         <Pressable style={styles.link} onPress={() => router.push('/achievements')}>
           <Text style={styles.linkText}>🎖️ Titles</Text>
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
   streak: { color: C.inkSoft, fontWeight: '700', marginBottom: 12 },
   links: { flexDirection: 'row', gap: 8 },
   link: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
-  linkText: { fontWeight: '800', color: C.ink, fontSize: 13 },
+  linkText: { fontWeight: '800', color: C.ink, fontSize: 13, textAlign: 'center', flexShrink: 1 },
   unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
   tabs: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 18, padding: 4, borderWidth: 1, borderColor: C.line },
   tab: { flex: 1, paddingVertical: 8, borderRadius: 14, alignItems: 'center' },

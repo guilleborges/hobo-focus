@@ -33,7 +33,7 @@ export const WEEKLY_QUEST_COUNT = 3;
 
 // Daily rewards 5–12 caps (avg ~8). 3 quests ≈ 25 caps/day ≈ 33% of a 3-session day.
 export const DAILY_QUESTS: Quest[] = [
-  { id: 'd_focus50', period: 'daily', kind: 'focus_minutes', target: 50, reward: 8, title: 'Board Meeting', description: 'Focus 50 minutes today. The bench demands results.' },
+  { id: 'd_focus50', period: 'daily', kind: 'focus_minutes', target: 50, reward: 8, title: 'Morning Stand-up', description: 'Focus 50 minutes today. The bench demands results.' },
   { id: 'd_focus75', period: 'daily', kind: 'focus_minutes', target: 75, reward: 12, title: 'Executive Hours', description: 'Focus 75 minutes today. Very senior. Very important.' },
   { id: 'd_sessions2', period: 'daily', kind: 'sessions', target: 2, reward: 7, title: 'Double Shift', description: 'Finish 2 focus sessions today.' },
   { id: 'd_sessions3', period: 'daily', kind: 'sessions', target: 3, reward: 10, title: 'Hat Trick of Industry', description: 'Finish 3 focus sessions today.' },
@@ -57,7 +57,7 @@ export const WEEKLY_QUESTS: Quest[] = [
   { id: 'w_tasks10', period: 'weekly', kind: 'tasks_done', target: 10, reward: 30, title: 'Middle Management', description: 'Complete 10 tasks this week.' },
   { id: 'w_tags3', period: 'weekly', kind: 'distinct_tags', target: 3, reward: 25, title: 'Conglomerate', description: 'Focus on 3 different tags this week.' },
   { id: 'w_sell20', period: 'weekly', kind: 'sell_items', target: 20, reward: 20, title: 'Liquidate the Assets', description: 'Sell 20 items this week.' },
-  { id: 'w_spend150', period: 'weekly', kind: 'spend_caps', target: 150, reward: 20, title: 'Invest in the Brand', description: 'Spend 150 caps in the shop this week.' },
+  { id: 'w_spend150', period: 'weekly', kind: 'spend_caps', target: 150, reward: 20, title: 'Invest in the Brand', description: 'Spend 150 bottle caps at the Spot this week.' },
   { id: 'w_mystery1', period: 'weekly', kind: 'open_mystery', target: 1, reward: 20, title: 'Venture Capital', description: 'Open a mystery box. High risk, high squeak.' },
 ];
 
@@ -102,19 +102,5 @@ export function pickQuests(pool: Quest[], count: number, seed: string): Quest[] 
   return arr.slice(0, n);
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Local-time day key, e.g. '2026-11-30'. */
-export function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** Local-time ISO week key (weeks start Monday), e.g. '2026-W49'. */
-export function weekKey(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dow = d.getUTCDay() || 7; // Mon=1 .. Sun=7
-  d.setUTCDate(d.getUTCDate() + 4 - dow); // Thursday of this week decides the year
-  const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
-  const week = Math.ceil(((d.getTime() - yearStart) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${pad(week)}`;
-}
+// Day and week keys come from the shared date helpers (re-exported for existing imports).
+export { dayKey, weekKey } from '../utils/dates';

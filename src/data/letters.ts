@@ -5,6 +5,9 @@
 import { seededRng } from './quests';
 
 /** Last week's numbers, already turned into plain values. */
+/** How many letters we keep (newest first): two years of Mondays. */
+export const MAX_LETTERS = 104;
+
 export interface WeekStats {
   minutes: number;
   sessions: number;

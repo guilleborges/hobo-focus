@@ -20,7 +20,7 @@ export default function LettersScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Cardboard Letters" sub="A note from the bench, every Monday." />
+      <ScreenHeader title="Cardboard Letters" sub="A cardboard letter from the bench, every Monday." />
       {state.letters.length === 0 && (
         <View style={styles.empty}>
           <Text style={{ fontSize: 44 }}>📭</Text>

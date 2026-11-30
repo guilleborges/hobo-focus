@@ -3,18 +3,24 @@
 import { Tabs } from 'expo-router/tabs';
 import React from 'react';
 import { Alert, Platform, Text, ToastAndroid } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../../sound/sfx';
 import { activeName } from '../../state/buddy';
 import { useStore } from '../../state/store';
 import { C } from '../../theme';
 
+// Emoji icons: fixed line height so the glyph can't push the label out of the bar.
+const icon = (emoji: string) => () => <Text style={{ fontSize: 22, lineHeight: 26, includeFontPadding: false }}>{emoji}</Text>;
 
-const icon = (emoji: string) => () => <Text style={{ fontSize: 22 }}>{emoji}</Text>;
+const BAR_CONTENT = 60; // icon + label + breathing room, above the system nav area
 
 export default function TabsLayout() {
   const { state } = useStore();
   const focusing = state.active?.kind === 'focus';
-  const LOCKED = `${activeName(state)} is in a meeting. With the bench.`;
+  const insets = useSafeAreaInsets();
+  const LOCKED = `Tabs are locked while you focus. ${activeName(state)} is in a meeting with the bench.`;
+  // Android edge-to-edge: the bar sits behind the gesture pill / 3-button nav, so grow it by the bottom inset.
+  const bottom = Math.max(insets.bottom, 6);
 
   return (
     <Tabs
@@ -22,8 +28,15 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.inkSoft,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
-        tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line, opacity: focusing ? 0.4 : 1 },
+        tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: '700', marginTop: 2 },
+        tabBarItemStyle: { paddingTop: 6, paddingBottom: 4 },
+        tabBarStyle: {
+          backgroundColor: C.card,
+          borderTopColor: C.line,
+          opacity: focusing ? 0.4 : 1,
+          height: BAR_CONTENT + bottom,
+          paddingBottom: bottom,
+        },
         sceneStyle: { backgroundColor: C.bg },
       }}
       screenListeners={{

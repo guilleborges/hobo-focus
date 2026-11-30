@@ -44,7 +44,7 @@ export function useComeBack() {
     if (fresh.length === 0) return;
     playSfx('quest_complete');
     const q = findQuest(fresh[0]);
-    if (q && Platform.OS === 'android') ToastAndroid.show(`Business plan complete: ${q.title}. Claim it in the Plan!`, ToastAndroid.SHORT);
+    if (q && Platform.OS === 'android') ToastAndroid.show(`Business plan complete: ${q.title}. Claim it in The Business Plan!`, ToastAndroid.SHORT);
   }, [state.loaded, doneKey]);
 
   // Achievement unlocked

@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RARITY_COLORS, findGift } from '../data/catalog';
 import { playSfx } from '../sound/sfx';
-import { activeName } from '../state/buddy';
+import { activeName, activePronouns } from '../state/buddy';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -30,7 +30,7 @@ export default function StashScreen() {
       {entries.length === 0 ? (
         <View style={styles.empty}>
           <Text style={{ fontSize: 48 }}>🫙</Text>
-          <Text style={styles.emptyText}>Nothing here yet. Finish a focus session and he'll bring you something.</Text>
+          <Text style={styles.emptyText}>Nothing here yet. Finish a focus session and {activePronouns(state).he}'ll bring you something.</Text>
         </View>
       ) : (
         <>

@@ -94,10 +94,15 @@ export default function SettingsScreen() {
       <Pressable
         style={styles.reset}
         onPress={() =>
-          Alert.alert('Reset everything?', 'This deletes all caps, items and history.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Reset', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },
-          ])
+          Alert.alert(
+            'Delete all progress?',
+            // RESET restores the starting state, so the text lists everything that goes.
+            "This erases your bottle caps, stash, decor, buddies, tasks and history, plus quests, Honorary Titles, letters and settings. It can't be undone.",
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete everything', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },
+            ],
+          )
         }
       >
         <Text style={{ color: '#B0413E', fontWeight: '700' }}>Reset all progress</Text>

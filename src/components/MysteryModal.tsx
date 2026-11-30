@@ -5,7 +5,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RARITY_COLORS, findGift } from '../data/catalog';
 import { MysteryBox, MysteryResult } from '../data/mystery';
+import { activePronouns } from '../state/buddy';
 import { findAnyDecor } from '../state/decor';
+import { useStore } from '../state/store';
 import { C } from '../theme';
 
 interface Props {
@@ -17,6 +19,7 @@ interface Props {
 const SHAKE_MS = 90;
 
 export default function MysteryModal({ box, result, onClose }: Props) {
+  const { state } = useStore();
   const shake = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
   const [open, setOpen] = useState(false);
@@ -53,7 +56,7 @@ export default function MysteryModal({ box, result, onClose }: Props) {
     const d = findAnyDecor(result.decorId);
     emoji = '🧢';
     title = `+${result.caps} bottle caps`;
-    line = `You already own ${d?.name ?? 'that'}, so he sold the spare one. Shrewd.`;
+    line = `You already own ${d?.name ?? 'that'}, so ${activePronouns(state).he} sold the spare one. Shrewd.`;
   }
 
   return (

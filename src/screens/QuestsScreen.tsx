@@ -28,7 +28,7 @@ function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
       {v.claimed ? (
         <Text style={styles.paid}>Paid ✓</Text>
       ) : v.done ? (
-        <Pressable style={styles.claim} onPress={onClaim} accessibilityLabel={`Claim ${v.quest.reward} caps`}>
+        <Pressable style={styles.claim} onPress={onClaim} accessibilityLabel={`Claim ${v.quest.reward} bottle caps`}>
           <Text style={styles.claimText}>Claim</Text>
           <Text style={styles.claimCaps}>+{v.quest.reward} 🧢</Text>
         </Pressable>
@@ -50,7 +50,7 @@ export default function QuestsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <ScreenHeader title="Today's Business Plan" sub="Big schemes, small steps. Claim your caps before the day (or week) ends." />
+      <ScreenHeader title="The Business Plan" sub="Big schemes, small steps. Claim your bottle caps before the day (or week) ends." />
 
       <Text style={styles.h2}>Today</Text>
       {daily.map((v) => (

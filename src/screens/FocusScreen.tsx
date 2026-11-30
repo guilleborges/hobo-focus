@@ -5,7 +5,7 @@ import GoalCard from '../components/GoalCard';
 import HoboScene from '../components/HoboScene';
 import WorkingOnPicker from '../components/WorkingOnPicker';
 import { BREAK_LINES, FOCUS_LINES, pickLine } from '../data/quotes';
-import { activeBuddy, activeName, idleLines } from '../state/buddy';
+import { activeBuddy, activeName, activePronouns, idleLines } from '../state/buddy';
 import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
@@ -37,6 +37,7 @@ export default function FocusScreen() {
   const countingUp = active ? active.mode === 'countup' : state.settings.timerMode === 'countup';
   const buddy = activeBuddy(state);
   const name = activeName(state);
+  const p = activePronouns(state);
   const idle = useMemo(() => idleLines(buddy), [buddy]);
   const [speech, setSpeech] = useState(() => pickLine(idle));
   const toClaim = claimableCount(state.quests);
@@ -63,16 +64,16 @@ export default function FocusScreen() {
 
   const confirmGiveUp = () =>
     Alert.alert('Give up?', `${name} will be very disappointed. And you'll get trash.`, [
-      { text: 'Keep going', style: 'cancel' },
+      { text: 'Stay focused', style: 'cancel' },
       { text: 'Give up', style: 'destructive', onPress: t.stop },
     ]);
 
   let status = 'is waiting for you to get to work.';
   if (active?.timeUp) status = 'woke up with something for you!';
   else if (paused && focusing) status = 'steps away to take an important call (from a pigeon).';
-  else if (active?.keepGoing) status = "Overtime! He's billing this to the city.";
+  else if (active?.keepGoing) status = 'is on overtime, billing it to the city.';
   else if (focusing) status = 'is napping on the job. You focus.';
-  else if (onBreak && active?.long) status = "Long lunch. Executives call this 'strategy'.";
+  else if (onBreak && active?.long) status = "is taking a long lunch. Executives call it 'strategy'.";
   else if (onBreak) status = 'is on a break. So are you.';
 
   const clock = countingUp && !onBreak ? fmt(t.elapsedMs, false) : fmt(t.remainingMs);
@@ -98,7 +99,7 @@ export default function FocusScreen() {
       )}
       {/* What this session is for (pick before starting; locked while focusing) */}
       {(!active || focusing) && <WorkingOnPicker />}
-      {t.pauseLeftMs !== null && <Text style={styles.pauseLeft}>Paused. Back in {fmt(t.pauseLeftMs)} or he loses the bench.</Text>}
+      {t.pauseLeftMs !== null && <Text style={styles.pauseLeft}>Paused. Resume within {fmt(t.pauseLeftMs)} or {name} loses the bench.</Text>}
 
       {!active && (
         <>
@@ -139,8 +140,8 @@ export default function FocusScreen() {
           )}
 
           {/* Quests and the monthly goal (hidden while focusing, so you can't wander off) */}
-          <Pressable style={styles.questChip} onPress={tap(() => router.push('/quests'))} accessibilityLabel="Today's Business Plan">
-            <Text style={styles.questText}>📜 Today's Business Plan</Text>
+          <Pressable style={styles.questChip} onPress={tap(() => router.push('/quests'))} accessibilityLabel="The Business Plan">
+            <Text style={styles.questText}>📜 The Business Plan</Text>
             {toClaim > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{toClaim} to claim</Text>
@@ -150,7 +151,7 @@ export default function FocusScreen() {
           <GoalCard compact />
 
           {state.settings.strict && (
-            <Text style={styles.hint}>Strict mode: if you leave the app for more than 10 seconds, he gets kicked off the bench.</Text>
+            <Text style={styles.hint}>Strict mode: if you leave the app for more than 10 seconds, {name} loses the bench to a jogger.</Text>
           )}
         </>
       )}

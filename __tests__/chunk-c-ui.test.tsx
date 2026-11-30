@@ -26,7 +26,7 @@ it('Business Plan screen shows 3 daily quests', async () => {
   const quests = rollQuests({ daily: null, weekly: null }, Date.now());
   await seed({ quests });
   await withStore(<QuestsScreen />);
-  expect(await screen.findByText("Today's Business Plan")).toBeTruthy();
+  expect(await screen.findByText('The Business Plan')).toBeTruthy();
   for (const id of quests.daily!.ids) expect(screen.getByText(findQuest(id)!.title)).toBeTruthy();
   for (const id of quests.weekly!.ids) expect(screen.getByText(findQuest(id)!.title)).toBeTruthy();
   expect(quests.daily!.ids).toHaveLength(3);
@@ -73,7 +73,7 @@ it('double-tapping a mystery box only asks once (no double buy)', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await seed({ caps: 500 });
   await withStore(<ShopScreen />);
-  const box = await screen.findByText('Dumpster Surprise');
+  const box = await screen.findByText('Lost & Found Crate');
   await fireEvent.press(box);
   await fireEvent.press(box);
   expect(alert).toHaveBeenCalledTimes(1);

@@ -2,7 +2,7 @@
 // so they are easy to test. All dates use the phone's local time zone.
 // Weeks start on Monday. A session counts on the day (and hour) it started.
 
-import { MONTHS } from '../tasks/logic';
+import { DAYS_SHORT, MONTHS, MONTH_NAMES } from '../utils/dates';
 
 export type Period = 'day' | 'week' | 'month' | 'year';
 
@@ -80,18 +80,15 @@ export function periodTitle(period: Period, anchor: number): string {
   const { start, end } = periodRange(period, anchor);
   const s = new Date(start);
   if (period === 'day') {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return `${days[s.getDay()]} ${s.getDate()} ${MONTHS[s.getMonth()]} ${s.getFullYear()}`;
+    return `${DAYS_SHORT[s.getDay()]} ${s.getDate()} ${MONTHS[s.getMonth()]} ${s.getFullYear()}`;
   }
   if (period === 'week') {
     const last = new Date(end - 1);
     return `${s.getDate()} ${MONTHS[s.getMonth()]} - ${last.getDate()} ${MONTHS[last.getMonth()]} ${last.getFullYear()}`;
   }
-  if (period === 'month') return `${FULL_MONTHS[s.getMonth()]} ${s.getFullYear()}`;
+  if (period === 'month') return `${MONTH_NAMES[s.getMonth()]} ${s.getFullYear()}`;
   return String(s.getFullYear());
 }
-
-const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** Empty bars for a period, with labels. */
 function emptyBars(period: Period, start: number): Bar[] {

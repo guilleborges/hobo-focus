@@ -4,13 +4,13 @@
 
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { Gift, rollGift, rollTrash } from '../data/catalog';
 import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
 import { playSfx } from '../sound/sfx';
-import { activeName } from './buddy';
+import { activeName, activePronouns, fitLine } from './buddy';
 import { askPermission, cancel, cancelAll, hasPermission, scheduleAt } from './notify';
 import { ActiveTimer, State, reducer, useStore } from './store';
 
@@ -18,7 +18,13 @@ const GRACE_MS = 10_000; // how long you can leave the app before the hobo gets 
 const MAX_MS = MAX_COUNTED_MIN * 60_000;
 const AUTO_BREAK_MS = 10_000; // auto-start break if the reward pop-up is left open this long
 
-const PAUSE_RAN_OUT = 'He waited so long the bench was given to a more punctual gentleman.';
+// Failure reasons. They use the active buddy's pronouns (Lady Marmalade is not a gentleman).
+const pauseRanOut = (s: State) => {
+  const p = activePronouns(s);
+  return `${p.He} waited so long the bench was given to a more punctual ${p.gentleman}.`;
+};
+const CLOSED_APP = 'You closed the app, so a jogger claimed the bench for stretches.';
+const leftApp = (s: State) => `You left the app, so the bench went to a more punctual ${activePronouns(s).gentleman}.`;
 
 /** Focused time so far (pauses don't count). Never negative, even if the phone clock changes. */
 export function elapsedMs(a: ActiveTimer, now: number) {
@@ -38,6 +44,14 @@ export interface Reward {
   reason?: string;
   quote: string; // the hobo's line, picked once so it doesn't change on every re-render
   taskId?: string; // the task this session was for (lets the pop-up offer "Mark task done")
+}
+
+/** The reward pop-up's slice of the timer. Changes only when a session ends, not every tick. */
+export interface RewardApi {
+  reward: Reward | null;
+  dismissReward: () => void;
+  takeBreak: () => void; // close the reward and start a break
+  nextBreakMin: number;
 }
 
 interface TimerApi {
@@ -60,17 +74,19 @@ interface TimerApi {
 }
 
 const Ctx = createContext<TimerApi | null>(null);
+const RewardCtx = createContext<RewardApi | null>(null);
 
 // Which "time's up" notification should exist right now (null = none).
 function wantedNotif(s: State) {
   const a = s.active;
   if (!s.settings.notifications || !a || a.pausedAt !== null || a.timeUp || a.mode !== 'countdown') return null;
   const name = activeName(s);
+  const p = activePronouns(s);
   const key = `${a.kind}-${a.startedAt}-${a.endsAt}`;
   if (a.kind === 'break') return { key, date: a.endsAt, title: "Break's over.", body: 'The bench misses you.' };
   if (s.settings.strict)
-    return { key, date: a.endsAt, title: `${name} is waiting!`, body: "Time's up. He's guarding your loot on the bench. Come collect it." };
-  return { key, date: a.endsAt, title: `${name} has awoken.`, body: 'He found something for you.' };
+    return { key, date: a.endsAt, title: `${name} is waiting!`, body: `Time's up. ${p.He}'s guarding your loot on the bench. Come collect it.` };
+  return { key, date: a.endsAt, title: `${name} has awoken.`, body: `${p.He} found something for you.` };
 }
 
 /** The Bench "Working on" choice, checked against tasks/tags that still exist. A task brings its tag. */
@@ -136,7 +152,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       } else if (a.mode === 'countup') {
         if (success && counted < COUNTUP_MIN_SUCCESS_MIN) {
           success = false;
-          reason = `Under ${COUNTUP_MIN_SUCCESS_MIN} minutes doesn't count. He'd barely sat down.`;
+          reason = `Under ${COUNTUP_MIN_SUCCESS_MIN} minutes doesn't count. ${activePronouns(stateRef.current).He}'d barely sat down.`;
         }
         minutes = counted;
         caps = success ? sessionCaps(minutes) : 0;
@@ -147,7 +163,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
       const item = success ? rollGift(minutes) : rollTrash();
       act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes, at });
-      setReward({ success, item, caps, minutes, reason, quote: pickLine(success ? SUCCESS_LINES : FAIL_LINES), taskId: a.taskId });
+      setReward({ success, item, caps, minutes, reason, quote: fitLine(pickLine(success ? SUCCESS_LINES : FAIL_LINES), stateRef.current), taskId: a.taskId });
       if (!success) playSfx('session_fail');
       else if (!a.timeUp) playSfx('session_complete'); // (time-up already played it)
       Haptics.notificationAsync(
@@ -225,7 +241,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     if (a.pausedAt !== null) {
       if (a.leftAt != null) act({ type: 'LEFT_APP', at: null });
       // Leaving while paused is allowed, but the pause clock kept running
-      if (t - a.pausedAt >= maxPauseMs) finishFocus(false, PAUSE_RAN_OUT);
+      if (t - a.pausedAt >= maxPauseMs) finishFocus(false, pauseRanOut(stateRef.current));
       return;
     }
     const left = a.leftAt ?? null;
@@ -234,20 +250,20 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     // Strict: same rules as coming back from the background, using the saved time they left.
     if (left === null) {
       // Old save without the "left at" time: we can't know, so the old rule applies.
-      finishFocus(false, 'You closed the app, so he got kicked off the bench.');
+      finishFocus(false, CLOSED_APP);
       return;
     }
     if (a.keepGoing) return finishFocus(true, undefined, left); // overtime: closed time doesn't count
     if (t - left <= GRACE_MS) return; // back in time
     if (a.mode === 'countdown' && left + GRACE_MS >= a.endsAt) return; // it ended first: "Collect" (time-up runs next)
-    finishFocus(false, 'You closed the app, so he got kicked off the bench.', left);
+    finishFocus(false, CLOSED_APP, left);
   }, [state.loaded, state.active, state.notif, state.settings.strict, maxPauseMs, finishFocus, act]);
 
   // Time-based events: time up, count-up limit, break over, pause ran out
   useEffect(() => {
     if (!checkedStartup.current || !active) return;
     if (active.pausedAt !== null) {
-      if (active.kind === 'focus' && now - active.pausedAt >= maxPauseMs) finishFocus(false, PAUSE_RAN_OUT);
+      if (active.kind === 'focus' && now - active.pausedAt >= maxPauseMs) finishFocus(false, pauseRanOut(stateRef.current));
       return;
     }
     if (active.kind === 'break') {
@@ -303,12 +319,12 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         if (leftAt.current !== null) return;
         leftAt.current = Date.now();
         act({ type: 'LEFT_APP', at: leftAt.current }); // saved, in case Android kills the app
-        // Strict mode: send a quick "he's waiting, come back!" reminder
+        // Strict mode: send a quick "they're waiting, come back!" reminder
         if (a?.kind === 'focus' && s.settings.strict && s.settings.notifications && a.pausedAt === null && !a.timeUp && reminderId.current === null) {
           const token = {};
           reminderToken.current = token;
           reminderId.current = 'pending';
-          scheduleAt(Date.now() + 1000, `${activeName(s)} is waiting!`, 'Come back within 10 seconds, or a park ranger takes his bench.').then((id) => {
+          scheduleAt(Date.now() + 1000, `${activeName(s)} is waiting!`, 'Come back within 10 seconds, or a jogger claims the bench.').then((id) => {
             if (reminderToken.current === token) {
               reminderId.current = id;
               return;
@@ -331,7 +347,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         if (a.keepGoing) return finishFocus(true, undefined, left); // overtime: keep what you earned
         // Countdown: only fail if the timer was still running after the grace period
         if (a.mode === 'countdown' && left + GRACE_MS >= a.endsAt) return;
-        finishFocus(false, 'You left the app, so a park ranger kicked him off the bench.', left);
+        finishFocus(false, leftApp(s), left);
       }
     });
     return () => sub.remove();
@@ -356,7 +372,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     act({ type: 'NOTIF_ASKED' });
     Alert.alert(
       'A note from the bench',
-      `When your timer ends, ${activeName(s)} would like to send you a little note. He only writes when it matters. He's a busy man.`,
+      `When your timer ends, ${activeName(s)} would like to send you a little note. ${activePronouns(s).He} only writes when it matters. ${activePronouns(s).He}'s a busy ${activePronouns(s).man}.`,
       [
         { text: 'Not now', style: 'cancel', onPress: beginFocus },
         {
@@ -428,7 +444,25 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     takeBreak,
   };
 
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  // Separate, memoized value for the reward pop-up: the root layout reads only this,
+  // so it doesn't re-render on every 500 ms tick.
+  const rewardApi = useMemo<RewardApi>(
+    () => ({ reward, dismissReward, takeBreak, nextBreakMin: next.minutes }),
+    [reward, dismissReward, takeBreak, next.minutes],
+  );
+
+  return (
+    <RewardCtx.Provider value={rewardApi}>
+      <Ctx.Provider value={api}>{children}</Ctx.Provider>
+    </RewardCtx.Provider>
+  );
+}
+
+/** Reward pop-up state only. Use this instead of useTimer() when you don't need the clock. */
+export function useReward() {
+  const ctx = useContext(RewardCtx);
+  if (!ctx) throw new Error('useReward must be used inside TimerProvider');
+  return ctx;
 }
 
 export function useTimer() {

@@ -2,10 +2,9 @@
 
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { dayKey, keyToDate } from '../tasks/logic';
+import { MONTH_NAMES, dayKey, keyToDate } from '../utils/dates';
 import { C } from '../theme';
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export default function DayPicker({ value, today, onPick }: { value: string | null; today: string; onPick: (key: string) => void }) {
   const start = keyToDate(value ?? today);

@@ -35,26 +35,9 @@ export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Local date of a timestamp as "YYYY-MM-DD". */
-export function dayKey(t: number | Date): string {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** "YYYY-MM-DD" -> local midnight Date. */
-export function keyToDate(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Moves a day key by n days (works across months, years and clock changes). */
-export function addDays(key: string, n: number): string {
-  const d = keyToDate(key);
-  d.setDate(d.getDate() + n);
-  return dayKey(d);
-}
+// Date helpers live in one shared module; re-exported here so existing imports keep working.
+import { DAYS_SHORT, MONTHS, addDays, dayKey, keyToDate } from '../utils/dates';
+export { MONTHS, addDays, dayKey, keyToDate };
 
 export type SectionId = 'overdue' | 'today' | 'upcoming' | 'nodate' | 'done';
 
@@ -79,9 +62,6 @@ export function nextDue(task: Task, today: string): string | null {
   return next;
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** Friendly due label: "Today", "Tomorrow", "Yesterday", or "Mon 3 Dec". */
 export function dueLabel(due: string, today: string): string {
   if (due === today) return 'Today';
@@ -89,5 +69,5 @@ export function dueLabel(due: string, today: string): string {
   if (due === addDays(today, -1)) return 'Yesterday';
   const d = keyToDate(due);
   const year = due.slice(0, 4) !== today.slice(0, 4) ? ` ${d.getFullYear()}` : '';
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year}`;
+  return `${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year}`;
 }

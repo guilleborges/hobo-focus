@@ -8,10 +8,10 @@ import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
-import { SEASONAL_DECOR, isAvailable } from '../data/seasonal';
+import { SEASONAL_DECOR, currentCollection, isAvailable } from '../data/seasonal';
 import { playSfx } from '../sound/sfx';
-import { activeBuddy, activeName } from '../state/buddy';
-import { canBuyNow, daysLeftInSeason, isSeasonal, limitedLabel } from '../state/decor';
+import { activeBuddy, activeName, activePronouns } from '../state/buddy';
+import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } from '../state/decor';
 import { StoreAction, reducer, useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -31,10 +31,11 @@ export default function ShopScreen() {
   const seasonal = SEASONAL_DECOR.filter((d) => d.slot === slot && (isAvailable(d, today) || state.owned.includes(d.id)));
   const items: Decor[] = [...seasonal, ...DECOR.filter((d) => d.slot === slot)];
   const inSeason = SEASONAL_DECOR.some((d) => isAvailable(d, today));
+  const collection = currentCollection(today);
 
   const buy = (d: Decor) => {
     if (!canBuyNow(d, Date.now())) {
-      Alert.alert('Sold out for the season', "This one comes back next year. He's already on the waiting list.");
+      Alert.alert('Sold out for the season', `This one comes back next year. ${activePronouns(state).He}'s already on the waiting list.`);
       return;
     }
     if (state.caps < d.price) {
@@ -121,7 +122,11 @@ export default function ShopScreen() {
         ))}
       </View>
 
-      {inSeason && <Text style={styles.season}>🎁 Holiday Collection, now in stores (the store is a bench).</Text>}
+      {inSeason && collection && (
+        <Text style={styles.season}>
+          {collection.emoji} {collection.name}, now in stores (the store is a bench).
+        </Text>
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {SLOTS.map((s) => (
@@ -146,7 +151,7 @@ export default function ShopScreen() {
               )}
               <Text style={styles.name}>{d.name}</Text>
               <Text style={styles.blurb}>{d.blurb}</Text>
-              {limited && !owned && <Text style={styles.leaves}>Leaves in {daysLeftInSeason(d, now)} days</Text>}
+              {limited && !owned && <Text style={styles.leaves}>{leavesLabel(daysLeftInSeason(d, now))}</Text>}
             </View>
             {!owned ? (
               <Pressable style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]} onPress={() => buy(d)}>

@@ -6,11 +6,11 @@ import { playSfx } from '../sound/sfx';
 import { RARITY_COLORS } from '../data/catalog';
 import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
-import { useTimer } from '../state/timer';
+import { useReward } from '../state/timer';
 import { C } from '../theme';
 
 export default function RewardModal() {
-  const { reward, dismissReward, takeBreak, nextBreakMin } = useTimer();
+  const { reward, dismissReward, takeBreak, nextBreakMin } = useReward();
   const { state, dispatch } = useStore();
   if (!reward) return null;
   const { item, success, caps, minutes, reason, quote } = reward;
@@ -26,7 +26,7 @@ export default function RewardModal() {
     <Modal transparent animationType="fade" visible onRequestClose={dismissReward}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.header}>{success ? `${minutes} minutes done!` : 'Session failed'}</Text>
+          <Text style={styles.header}>{success ? `${minutes} minutes done!` : reason ? 'Session ended early' : 'You gave up early'}</Text>
           {!!reason && <Text style={styles.reason}>{reason}</Text>}
           <Text style={styles.quote}>
             {activeName(state)}: "{quote}"

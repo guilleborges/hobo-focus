@@ -6,6 +6,7 @@ import React, { createContext, useContext, useEffect, useReducer, useRef } from 
 import { BUDDIES, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot, findGift } from '../data/catalog';
 import { clampMonthlyGoal } from '../data/goals';
+import { MAX_LETTERS } from '../data/letters';
 import { MysteryResult, findMysteryBox } from '../data/mystery';
 import { findQuest } from '../data/quests';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
@@ -114,7 +115,6 @@ export interface State {
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
 export const SCHEMA_VERSION = 4;
-const MAX_LETTERS = 104; // two years of letters
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {

@@ -237,7 +237,7 @@ describe('strict mode', () => {
     await advance(15_000);
     await appState('active');
     expect(r.current.timer.reward?.success).toBe(false);
-    expect(r.current.timer.reward?.reason).toMatch(/park ranger/);
+    expect(r.current.timer.reward?.reason).toMatch(/more punctual gentleman/);
   });
 
   it('coming back within 10 s is fine', async () => {

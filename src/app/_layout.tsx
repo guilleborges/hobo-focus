@@ -11,7 +11,7 @@ import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { onNotificationTap, setupNotifications } from '../state/notify';
 import { StoreProvider, useStore } from '../state/store';
-import { TimerProvider, useTimer } from '../state/timer';
+import { TimerProvider, useReward } from '../state/timer';
 import { useComeBack } from '../state/useComeBack';
 import { C } from '../theme';
 
@@ -19,7 +19,7 @@ setupNotifications();
 
 function Shell() {
   const { state, dispatch } = useStore();
-  const { reward } = useTimer();
+  const { reward } = useReward(); // not useTimer(): that one changes every tick
   const insets = useSafeAreaInsets();
   useComeBack(); // new quests each day, weekly letter, achievement checks, sounds
 

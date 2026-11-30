@@ -72,7 +72,9 @@ export default function TaskEditor({ visible, task, defaultTagId = null, onClose
         <View style={styles.sheet}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 8 }}>
             <Text style={styles.h}>{task ? 'Edit task' : 'New task'}</Text>
+            <Text style={[styles.label, { marginTop: 0 }]}>Task</Text>
             <TextInput
+              accessibilityLabel="Task"
               style={styles.input}
               value={title}
               onChangeText={setTitle}

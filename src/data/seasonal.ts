@@ -27,4 +27,18 @@ export function isAvailable(item: SeasonalDecor, date: Date): boolean {
   return item.months.includes(date.getMonth() + 1);
 }
 
+/** Shop banner name and emoji for each season's collection, by month (1-12). */
+const COLLECTIONS: { months: number[]; name: string; emoji: string }[] = [
+  { months: [12], name: 'Holiday Collection', emoji: '🎁' },
+  { months: [10], name: 'Halloween Collection', emoji: '🎃' },
+  { months: [1, 2], name: 'Summer Collection', emoji: '⛱️' },
+];
+
+/** The collection in the shop on this date (local month), or null if none. */
+export function currentCollection(date: Date): { name: string; emoji: string } | null {
+  const m = date.getMonth() + 1;
+  const c = COLLECTIONS.find((x) => x.months.includes(m));
+  return c ? { name: c.name, emoji: c.emoji } : null;
+}
+
 export const findSeasonalDecor = (id: string) => SEASONAL_DECOR.find((d) => d.id === id);
