@@ -55,12 +55,18 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - `src/data/`: game data (catalog, seasonal, mystery boxes, buddies, quests, achievements, goals, tuning numbers, quotes, letters)
 - `src/stats/aggregate.ts`: stats math; `src/tasks/logic.ts`: task dates and repeats
 - `src/sound/sfx.ts`: THE place where sound gets added (all sound events already call `playSfx`)
+- `src/props/`: interactive props engine, poses, art map; `src/data/props.ts`: the props (add new ones here, recipe in `docs/qa/phase-2.6.md`); `src/state/pro.ts`: Pro checks
 - `docs/specs/`: feature specs; `docs/style-guide.md`: art brief for the illustration phase
 
 ## Roadmap (parity with Cat On Chair)
 - [x] **Phase 1:** focus timer, breaks, strict mode, gifts and trash, bottle caps, shop and decor, basic stats, settings
 - [x] **Phase 2 (Expo Go):** timer-end notifications, count-up and "keep going" modes, auto cycles and long breaks, pause; to-do list with tags, due dates and subtasks; stats by day/week/month/year and by tag; daily and weekly quests, achievements, monthly goal; weekly cardboard letter; collectible hobo buddies; seasonal items and mystery boxes; style guide
 - [ ] **Phase 2.5 (sound):** sound effects through `src/sound/sfx.ts` (expo-audio), ambient sounds (snoring, harmonica, rain on cardboard, pigeons) with mixer and presets, sleep-timer fade, sound on/off in Settings
-- [ ] **Phase 2.6 (interactive props):** data-driven props placed in the scene that the hobo uses (poses, lines, sounds), 1 free teaser + Pro props, `isPro` entitlement with a "Pro (testing)" toggle in Settings (spec: `docs/specs/interactive-props.md`)
+- [x] **Phase 2.6 (interactive props):** data-driven props placed in the scene that the hobo uses (poses, lines, sounds), 1 free teaser + Pro props, `isPro` entitlement with a "Pro (testing)" toggle in Settings (spec: `docs/specs/interactive-props.md`)
 - [ ] **Phase 3 (development build):** home screen widgets, app blocking, floating timer, export scene as wallpaper, custom backgrounds and color palettes, alternate app icons
 - [ ] **Phase 4:** Focus Together rooms and cloud sync (backend), Pro subscription and paid items (Google Play Billing), real illustrations, Play Store release
+
+## Known follow-ups (before Play Store / Phase 4)
+- Reduce-motion setting should also stop the hobo's body motion (`src/components/HoboScene.tsx`) — ui-designer
+- In release builds, drop any saved Pro without a real store source (`src/state/store.tsx` migrate) — expo-react-native-expert
+- Align `docs/specs/interactive-props.md` wording with the shipped copy — product-manager
