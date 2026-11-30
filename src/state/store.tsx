@@ -64,7 +64,7 @@ type Action =
   | { type: 'RENAME'; name: string }
   | { type: 'RESET' };
 
-function reducer(state: State, action: Action): State {
+export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'LOAD':
       return { ...state, ...action.state, loaded: true };
