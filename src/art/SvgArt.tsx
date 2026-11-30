@@ -1,5 +1,5 @@
 // Draws one SVG string. All provisional art goes through here.
-// - Android / iOS: react-native-svg <SvgXml> (parsed once per string, then memoized by React.memo callers).
+// - Android / iOS: react-native-svg <SvgXml> (SvgXml memoizes its parse on the xml string, so each string is parsed once).
 // - Web (preview only): a single <Image> with a data URI. react-native-svg on web makes one DOM node
 //   per shape, which is far too slow for whole scenes, and it also mixes up clip-path ids between drawings.
 

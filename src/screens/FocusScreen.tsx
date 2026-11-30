@@ -108,6 +108,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
         sleeping={sleeping}
         equipped={state.equipped}
         look={buddy.look}
+        buddyId={buddy.id}
         speech={hobo.speech ?? speech}
         onPressHobo={hobo.onPressHobo}
         pose={hobo.pose}

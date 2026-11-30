@@ -156,6 +156,7 @@ export default function ShopScreen() {
         sleeping={false}
         equipped={state.equipped}
         look={activeBuddy(state).look}
+        buddyId={activeBuddy(state).id}
         height={220}
         pose="sit"
         placedProps={shown}

@@ -51,7 +51,7 @@ export default function BuddiesScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <ScreenHeader title="Hobo Buddies" sub="Recruit associates. Only one gets the bench at a time." />
-      <HoboScene sleeping={false} equipped={state.equipped} look={preview.look} speech={preview.lines[0]} height={220} />
+      <HoboScene sleeping={false} equipped={state.equipped} look={preview.look} buddyId={preview.id} speech={preview.lines[0]} height={220} />
 
       {BUDDIES.map((b) => {
         const owned = state.ownedBuddies.includes(b.id);

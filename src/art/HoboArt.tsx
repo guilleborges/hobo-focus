@@ -23,10 +23,26 @@ type Props = {
   width: number;
 };
 
+// Built SVG strings, so switching poses back and forth doesn't rebuild them.
+// Small and bounded: when full, the oldest entry is dropped.
+const CACHE_MAX = 120;
+const svgCache = new Map<string, string>();
+
+function cachedHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string): string {
+  const key = [pose, buddyId ?? '', look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone].join('|');
+  let xml = svgCache.get(key);
+  if (xml === undefined) {
+    xml = composeHoboSvg(pose, look, buddyId);
+    if (svgCache.size >= CACHE_MAX) svgCache.delete(svgCache.keys().next().value as string);
+    svgCache.set(key, xml);
+  }
+  return xml;
+}
+
 function HoboArt({ pose, look, buddyId, width }: Props) {
   // Build the SVG text only when the pose or the look actually changes.
   const xml = useMemo(
-    () => composeHoboSvg(pose, look, buddyId),
+    () => cachedHoboSvg(pose, look, buddyId),
     // List the look fields one by one, so a new-but-equal look object doesn't rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pose, buddyId, look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone],

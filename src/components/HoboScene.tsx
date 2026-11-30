@@ -10,7 +10,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import HoboArt from '../art/HoboArt';
 import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
-import { BUDDIES, BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
+import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot } from '../data/catalog';
 import { poseArt, propVisual } from '../props/art';
 import { POSES } from '../props/poses';
@@ -26,6 +26,7 @@ interface Props {
   onPressHobo?: () => void;
   height?: number;
   look?: BuddyLook; // the active buddy's hat, colors and beard
+  buddyId?: string; // which buddy this is (adds their monocle, tie...). Default: Sir Reginald when no look is passed
   pose?: HoboPose; // default: 'sleep' when sleeping, else 'sit'
   placedProps?: { anchor: AnchorId; prop: PropDef }[];
   activeProp?: { propId: string; anim: PropAnim };
@@ -278,7 +279,8 @@ function HoboScene({
   speech,
   onPressHobo,
   height = 300,
-  look = DEFAULT_LOOK,
+  look,
+  buddyId: buddyIdProp,
   pose,
   placedProps,
   activeProp,
@@ -300,8 +302,10 @@ function HoboScene({
   const poseDef: PoseDef = POSES[poseId];
   const bodyMotion = useBodyMotion(poseDef.body);
   const poseImage = poseArt(poseId);
-  // Which buddy this look belongs to (adds their monocle, tie...). Looks come straight from the buddy data.
-  const buddyId = useMemo(() => BUDDIES.find((b) => b.look === look)?.id ?? (look === DEFAULT_LOOK ? DEFAULT_BUDDY_ID : undefined), [look]);
+  // No look and no buddy given: it's Sir Reginald. A look without an id gets no signature extras.
+  const buddyId = buddyIdProp ?? (look ? undefined : DEFAULT_BUDDY_ID);
+  const hoboLook = look ?? DEFAULT_LOOK;
+  const hoboName = (buddyId && findBuddy(buddyId)?.name) || 'The hobo';
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -357,7 +361,8 @@ function HoboScene({
       <Pressable
         onPress={onPressHobo}
         hitSlop={8}
-        accessibilityLabel="Hobo"
+        accessibilityRole="button"
+        accessibilityLabel={hoboName}
         style={{
           position: 'absolute',
           left: offX + FRAME.x * s + HIT.x * k,
@@ -381,7 +386,7 @@ function HoboScene({
           {poseImage ? (
             <Image source={poseImage} style={{ width: frameW, height: frameH }} resizeMode="contain" />
           ) : (
-            <HoboArt pose={poseId} look={look} buddyId={buddyId} width={frameW} />
+            <HoboArt pose={poseId} look={hoboLook} buddyId={buddyId} width={frameW} />
           )}
         </Animated.View>
       </Pressable>

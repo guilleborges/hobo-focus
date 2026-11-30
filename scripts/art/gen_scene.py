@@ -38,7 +38,6 @@ RED, RED_S = '#C44536', '#A3362B'
 TEAL, TEAL_S = '#4F9A94', '#3F807A'
 STEEL, STEEL_S = '#B9C0C4', '#9AA2A7'
 WOOD, WOOD_S = C['wood'], C['wood_s']
-FONT = "Verdana, 'DejaVu Sans', sans-serif"
 
 
 # --------------------------------------------------------------------------- helpers
@@ -172,11 +171,77 @@ def glow(cx, cy, r, color=GLOW, op=0.16, n=3):
     return ''.join(circ(cx, cy, r * (1 - i * 0.24), color, op) for i in range(n))
 
 
-def T(x, y, s, size, fill=INK, weight='800', anchor='middle', extra=''):
-    # react-native-svg shows XML entities like &amp; literally, so drawn text never uses '&'.
-    s = s.replace('&', '+')
-    return (f'<text x="{f(x)}" y="{f(y)}" font-family="{FONT}" font-size="{f(size)}" '
-            f'font-weight="{weight}" text-anchor="{anchor}" fill="{fill}"{extra}>{s}</text>')
+# ---- hand-drawn stroke lettering (paths, not <text>: Android has no matching font and falls back)
+def _arc(cx, cy, rx, ry, a0, a1, n=None):
+    n = n or max(4, int(abs(a1 - a0) / 18))
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+# Each glyph: (width, strokes). Grid: cap height 6, y down from the top.
+_GLYPHS = {
+    'B': (3.6, [[(0, 0), (0, 6)], [(0, 0), (2.2, 0)] + _arc(2.2, 1.5, 1.3, 1.5, -90, 90) + [(0, 3)],
+                [(0, 3), (2.3, 3)] + _arc(2.3, 4.5, 1.4, 1.5, -90, 90) + [(0, 6)]]),
+    'C': (4.0, [_arc(2.2, 3, 2.2, 3, -45, -315)]),
+    'D': (4.0, [[(0, 0), (0, 6)], [(0, 0), (1.4, 0)] + _arc(1.4, 3, 2.6, 3, -90, 90) + [(0, 6)]]),
+    'E': (3.2, [[(3.2, 0), (0, 0), (0, 6), (3.2, 6)], [(0, 3), (2.6, 3)]]),
+    'F': (3.2, [[(3.2, 0), (0, 0), (0, 6)], [(0, 3), (2.6, 3)]]),
+    'G': (4.4, [_arc(2.2, 3, 2.2, 3, -45, -360) + [(2.4, 3)]]),
+    'H': (3.6, [[(0, 0), (0, 6)], [(3.6, 0), (3.6, 6)], [(0, 3), (3.6, 3)]]),
+    'I': (0.0, [[(0, 0), (0, 6)]]),
+    'K': (3.4, [[(0, 0), (0, 6)], [(3.4, 0), (0, 3.8)], [(1.2, 2.6), (3.6, 6)]]),
+    'L': (3.0, [[(0, 0), (0, 6), (3.0, 6)]]),
+    'M': (4.6, [[(0, 6), (0, 0), (2.3, 4), (4.6, 0), (4.6, 6)]]),
+    'N': (3.6, [[(0, 6), (0, 0), (3.6, 6), (3.6, 0)]]),
+    'O': (4.6, [_arc(2.3, 3, 2.3, 3, -90, 270)]),
+    'P': (3.4, [[(0, 6), (0, 0), (2.0, 0)] + _arc(2.0, 1.6, 1.4, 1.6, -90, 90) + [(0, 3.2)]]),
+    'R': (3.6, [[(0, 6), (0, 0), (2.0, 0)] + _arc(2.0, 1.6, 1.4, 1.6, -90, 90) + [(0, 3.2)], [(1.6, 3.2), (3.6, 6)]]),
+    'S': (3.6, [_arc(1.8, 1.5, 1.7, 1.5, -20, -270) + _arc(1.8, 4.5, 1.8, 1.5, -90, 160)]),
+    'T': (4.0, [[(0, 0), (4, 0)], [(2, 0), (2, 6)]]),
+    'U': (3.6, [[(0, 0), (0, 4.2)] + _arc(1.8, 4.2, 1.8, 1.8, 180, 0) + [(3.6, 0)]]),
+    'W': (5.2, [[(0, 0), (1.2, 6), (2.6, 1.6), (4, 6), (5.2, 0)]]),
+    'Y': (4.0, [[(0, 0), (2, 3)], [(4, 0), (2, 3), (2, 6)]]),
+    '1': (2.6, [[(0.3, 1.2), (1.4, 0), (1.4, 6)], [(0.2, 6), (2.6, 6)]]),
+    '3': (3.4, [_arc(1.6, 1.5, 1.6, 1.5, -160, 90) + _arc(1.6, 4.5, 1.8, 1.5, -90, 160)]),
+    '?': (3.4, [_arc(1.7, 1.7, 1.7, 1.7, -160, 60) + [(1.7, 3.8), (1.7, 4.4)], [(1.7, 5.8), (1.75, 6)]]),
+    '.': (0.3, [[(0.1, 5.8), (0.2, 6)]]),
+    '+': (3.0, [[(0, 3.2), (3, 3.2)], [(1.5, 1.7), (1.5, 4.7)]]),
+    '-': (2.2, [[(0, 3.3), (2.2, 3.3)]]),
+    ' ': (1.6, []),
+}
+_GAP = 1.5
+_ROUND = ' stroke-linecap="round" stroke-linejoin="round"'  # space between letters, grid units
+
+
+def T(x, y, s, size, fill=INK, weight='800', anchor='middle', extra='', fit=None):
+    """Hand-lettered label drawn as stroked paths. (x, y) = baseline point, like SVG <text>.
+    Below size 8 letters can't be read on a phone, so it draws a wobbly 'writing' scribble instead.
+    fit: squeeze/stretch to this total width."""
+    s = s.upper().replace('&', '+')
+    rot = re.search(r'transform="([^"]+)"', extra)
+    g0, g1 = (f'<g transform="{rot.group(1)}">', '</g>') if rot else ('', '')
+    rnd = random.Random(sum(ord(ch) * (i + 1) for i, ch in enumerate(s)) + int(size * 10))
+    u = size * 0.12  # grid unit -> cap height = 0.72 * size
+    sw = size * (0.15 if weight == '900' else 0.13)
+    adv = [(_GLYPHS.get(ch, _GLYPHS[' '])[0]) for ch in s]
+    total = (sum(adv) + _GAP * (len(s) - 1)) * u
+    kx = (fit / total) if fit else 1.0
+    total *= kx
+    x0 = x - total / 2 if anchor == 'middle' else (x - total if anchor == 'end' else x)
+    d = ''
+    if size < 8:  # scribble: one wavy line per word-ish, like tiny handwriting
+        n = max(3, int(total / (size * 0.55)))
+        pts = [(x0 + total * i / n, y - size * 0.3 + (size * 0.22 if i % 2 else -size * 0.22) + rnd.uniform(-.3, .3) * size * .1)
+               for i in range(n + 1)]
+        d = f'M{f(pts[0][0])},{f(pts[0][1])}' + ''.join(f' L{f(px)},{f(py)}' for px, py in pts[1:])
+        return g0 + L(d, max(0.9, size * 0.16), fill, ' opacity="0.85"' + _ROUND) + g1
+    cx = x0
+    for ch, a in zip(s, adv):
+        for stroke in _GLYPHS.get(ch, _GLYPHS[' '])[1]:
+            pts = [(cx + (px + rnd.uniform(-.12, .12)) * u * kx, y - (6 - py + rnd.uniform(-.12, .12)) * u) for px, py in stroke]
+            d += f'M{f(pts[0][0])},{f(pts[0][1])}' + ''.join(f' L{f(px)},{f(py)}' for px, py in pts[1:])
+        cx += (a + _GAP) * u * kx
+    return g0 + L(d, sw, fill, _ROUND) + g1
 
 
 def star4(cx, cy, r, fill=GOLD, sw=2):
@@ -925,7 +990,7 @@ def welcome_mat():
     s.append(S(mat, coir, coir_s, dx=-5, dy=-4))
     s.append(S(poly([(32, 97), (128, 97), (141, 133), (19, 133)], 4), 'none', sw=2.4) +
              L(poly([(32, 97), (128, 97), (141, 133), (19, 133)], 4), 4, br, ' opacity="0.55"'))
-    s.append(T(80, 122, 'WELCOME', 17, br, weight='900', extra=' textLength="98" lengthAdjust="spacingAndGlyphs"'))
+    s.append(T(80, 122, 'WELCOME', 17, br, weight='900', fit=98))
     s.append(L('M64,108 c4,-4 8,-4 10,0 c2,-4 6,-4 10,0', 1.6, br, ' opacity="0.7"'))
     return ''.join(s)
 
@@ -1209,7 +1274,7 @@ def bistro_idle():
     s.append(S(ell(66, 90, 18, 5), CREAM, sw=2.4) + S(ell(66, 89, 11, 3), '#EADFCB', sw=1.6))
     for (x, y) in ((61, 88), (66, 87), (70, 89), (64, 90)):
         s.append(circ(x, y, 1.7, '#C9A26A'))
-    s.append(S(poly([(36, 92), (46, 68), (56, 92)], 2), RED, sw=2.4) + T(46, 87, 'MENU', 5, CREAM, extra=' transform="rotate(0)"'))
+    s.append(S(poly([(36, 92), (46, 68), (56, 92)], 2), RED, sw=2.4) + T(46, 87, 'MENU', 5, CREAM))
     return ''.join(s)
 
 
