@@ -2,11 +2,11 @@
 // eyes: open or closed. badge: small emoji shown by his hands ('' = none).
 // body: a little motion loop (bob = gentle up/down, sway = rock side to side,
 // hop = small jumps, shake = quick jiggle, lean = tilt and hold).
-// Adding a pose: add the name to HoboPose in types.ts, then one line here.
+// Adding a pose: add one line here. The HoboPose type (types.ts) picks the name up by itself.
 
-import type { PoseTable } from './types';
+import type { PoseDef } from './types';
 
-export const POSES: PoseTable = {
+export const POSES = {
   sit:        { awake: true,  eyes: 'open',   badge: '',   body: 'none' },
   sleep:      { awake: false, eyes: 'closed', badge: '',   body: 'none' },
   read:       { awake: true,  eyes: 'open',   badge: '📖', body: 'lean' },
@@ -21,4 +21,4 @@ export const POSES: PoseTable = {
   point:      { awake: true,  eyes: 'open',   badge: '👉', body: 'lean' },
   celebrate:  { awake: true,  eyes: 'open',   badge: '🎉', body: 'hop' },
   sulk:       { awake: true,  eyes: 'open',   badge: '💢', body: 'shake' },
-};
+} satisfies Record<string, PoseDef>;

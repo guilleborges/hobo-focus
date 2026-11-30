@@ -1,7 +1,7 @@
 // The park scene with the hobo. Drawn with simple shapes as placeholder art.
 // Later you can replace this with real illustrations (PNG images).
 
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot } from '../data/catalog';
@@ -37,7 +37,18 @@ const ANCHOR_STYLE: Record<AnchorId, ViewStyle> = {
 };
 
 /** A placed prop: tappable, with a small animation while the hobo uses it. */
-function PlacedProp({ anchor, prop, anim, onPress }: { anchor: AnchorId; prop: PropDef; anim: PropAnim; onPress?: (id: string) => void }) {
+// memo: only re-renders when this prop's own inputs change (the Bench timer ticks every 500 ms).
+const PlacedProp = memo(function PlacedProp({
+  anchor,
+  prop,
+  anim,
+  onPress,
+}: {
+  anchor: AnchorId;
+  prop: PropDef;
+  anim: PropAnim;
+  onPress?: (id: string) => void;
+}) {
   const v = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -65,12 +76,17 @@ function PlacedProp({ anchor, prop, anim, onPress }: { anchor: AnchorId; prop: P
     return () => loop.stop();
   }, [anim, v]);
 
-  const transform: any[] = [];
-  if (anim === 'wiggle') transform.push({ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] }) });
-  if (anim === 'bounce') transform.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) });
-  if (anim === 'float') transform.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) });
-  if (anim === 'spin') transform.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) });
-  if (anim === 'glow') transform.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) });
+  // Animated nodes are built once per animation type, not on every render
+  const { transform, glowOpacity } = useMemo(() => {
+    const t: any[] = [];
+    if (anim === 'wiggle') t.push({ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] }) });
+    if (anim === 'bounce') t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) });
+    if (anim === 'float') t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) });
+    if (anim === 'spin') t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) });
+    if (anim === 'glow') t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) });
+    const glow = anim === 'glow' ? v.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.7] }) : undefined;
+    return { transform: t, glowOpacity: glow };
+  }, [anim, v]);
 
   const visual = propVisual(prop, anim !== 'none');
   return (
@@ -82,9 +98,7 @@ function PlacedProp({ anchor, prop, anim, onPress }: { anchor: AnchorId; prop: P
       accessibilityLabel={prop.name}
       style={[styles.prop, ANCHOR_STYLE[anchor]]}
     >
-      {anim === 'glow' && (
-        <Animated.View style={[styles.propGlow, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.7] }) }]} />
-      )}
+      {glowOpacity && <Animated.View style={[styles.propGlow, { opacity: glowOpacity }]} />}
       <Animated.View style={{ transform }}>
         {visual.kind === 'image' ? (
           <Image source={visual.source} style={styles.propImage} resizeMode="contain" />
@@ -94,7 +108,7 @@ function PlacedProp({ anchor, prop, anim, onPress }: { anchor: AnchorId; prop: P
       </Animated.View>
     </Pressable>
   );
-}
+});
 
 /** Loops the pose's body motion (bob / sway / hop / shake / lean). Returns transforms. */
 function useBodyMotion(body: PoseDef['body']) {
@@ -132,12 +146,24 @@ function useBodyMotion(body: PoseDef['body']) {
   }, [body, m]);
 
   // All motion styles stay wired up (so switching poses never jumps); only the active one moves m.
-  const r = { inputRange: [-1, 0, 1] };
-  return [
-    { translateY: m.interpolate({ ...r, outputRange: body === 'hop' ? [0, 0, -12] : body === 'bob' ? [0, 0, -4] : [0, 0, 0] }) },
-    { translateX: m.interpolate({ ...r, outputRange: body === 'shake' ? [-2, 0, 2] : [0, 0, 0] }) },
-    { rotate: m.interpolate({ ...r, outputRange: body === 'sway' ? ['-6deg', '0deg', '6deg'] : body === 'lean' ? ['0deg', '0deg', '-7deg'] : ['0deg', '0deg', '0deg'] }) },
-  ];
+  return useMemo(() => {
+    const r = { inputRange: [-1, 0, 1] };
+    return [
+      { translateY: m.interpolate({ ...r, outputRange: body === 'hop' ? [0, 0, -12] : body === 'bob' ? [0, 0, -4] : [0, 0, 0] }) },
+      { translateX: m.interpolate({ ...r, outputRange: body === 'shake' ? [-2, 0, 2] : [0, 0, 0] }) },
+      { rotate: m.interpolate({ ...r, outputRange: body === 'sway' ? ['-6deg', '0deg', '6deg'] : body === 'lean' ? ['0deg', '0deg', '-7deg'] : ['0deg', '0deg', '0deg'] }) },
+    ];
+  }, [body, m]);
+}
+
+/** The current hour; updates when the hour changes (the scene is memoized, so it can't rely on parent re-renders). */
+function useHour() {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000); // same hour = no re-render
+    return () => clearInterval(id);
+  }, []);
+  return hour;
 }
 
 function skyColors(hour: number) {
@@ -181,7 +207,40 @@ function Hat({ look }: { look: BuddyLook }) {
   }
 }
 
-export default function HoboScene({
+/** The placeholder character drawn with shapes (until real pose art exists). */
+function DrawnHobo({ look, eyesClosed, bodyScale }: { look: BuddyLook; eyesClosed: boolean; bodyScale: Animated.AnimatedInterpolation<number> }) {
+  const hasBeard = look.beardColor !== 'transparent';
+  return (
+    <Animated.View style={{ alignItems: 'center', transform: [{ scaleY: bodyScale }] }}>
+      {/* Hat (beanie, top hat, cap, or just hair) */}
+      <Hat look={look} />
+      {/* Head */}
+      <View style={[styles.head, { backgroundColor: look.skinTone }]}>
+        <View style={styles.eyes}>
+          <View style={eyesClosed ? styles.eyeClosed : styles.eyeOpen} />
+          <View style={eyesClosed ? styles.eyeClosed : styles.eyeOpen} />
+        </View>
+        <View style={styles.nose} />
+        {hasBeard && <View style={[styles.beard, { backgroundColor: look.beardColor }]} />}
+      </View>
+      {/* Coat */}
+      <View style={[styles.coat, { backgroundColor: look.coatColor }]}>
+        <View style={styles.patch} />
+        <View style={styles.button} />
+        <View style={[styles.button, { top: 26 }]} />
+      </View>
+      {/* Legs + boots */}
+      <View style={styles.legs}>
+        <View style={styles.boot}>
+          <View style={[styles.toe, { backgroundColor: look.skinTone }]} />
+        </View>
+        <View style={styles.boot} />
+      </View>
+    </Animated.View>
+  );
+}
+
+function HoboScene({
   sleeping,
   equipped,
   speech,
@@ -198,7 +257,7 @@ export default function HoboScene({
   const badgeFade = useRef(new Animated.Value(0)).current;
 
   const poseId: HoboPose = pose ?? (sleeping ? 'sleep' : 'sit');
-  const poseDef = POSES[poseId];
+  const poseDef: PoseDef = POSES[poseId];
   const eyesClosed = poseDef.eyes === 'closed';
   const bodyMotion = useBodyMotion(poseDef.body);
   const poseImage = poseArt(poseId);
@@ -229,13 +288,24 @@ export default function HoboScene({
     return () => loop.stop();
   }, [poseId, zzz]);
 
-  const { sky, far } = skyColors(new Date().getHours());
+  const { sky, far } = skyColors(useHour());
   const night = sky === '#2E3557';
   const emoji = (slot: Slot) => (equipped[slot] ? findAnyDecor(equipped[slot]!)?.emoji : undefined);
-  const hasBeard = look.beardColor !== 'transparent';
   const seat = equipped.seat ?? 'bench';
 
-  const bodyScale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+  // Animated nodes built once (not on every render)
+  const bodyScale = useMemo(() => breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }), [breathe]);
+  const badgeScale = useMemo(() => badgeFade.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }), [badgeFade]);
+  const zzzStyle = useMemo(
+    () => ({
+      opacity: zzz.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+      transform: [
+        { translateY: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, -40] }) },
+        { translateX: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) },
+      ],
+    }),
+    [zzz],
+  );
 
   return (
     <View style={[styles.scene, { height, backgroundColor: sky }]}>
@@ -294,69 +364,20 @@ export default function HoboScene({
       {/* The hobo */}
       <Pressable onPress={onPressHobo} style={styles.hoboWrap} hitSlop={20}>
         <Animated.View style={{ alignItems: 'center', transform: bodyMotion }}>
-        {poseImage ? (
-          <Animated.Image source={poseImage} style={[styles.poseImage, { transform: [{ scaleY: bodyScale }] }]} resizeMode="contain" />
-        ) : (
-        <Animated.View style={{ alignItems: 'center', transform: [{ scaleY: bodyScale }] }}>
-          {/* Hat (beanie, top hat, cap, or just hair) */}
-          <Hat look={look} />
-          {/* Head */}
-          <View style={[styles.head, { backgroundColor: look.skinTone }]}>
-            <View style={styles.eyes}>
-              {eyesClosed ? (
-                <>
-                  <View style={styles.eyeClosed} />
-                  <View style={styles.eyeClosed} />
-                </>
-              ) : (
-                <>
-                  <View style={styles.eyeOpen} />
-                  <View style={styles.eyeOpen} />
-                </>
-              )}
-            </View>
-            <View style={styles.nose} />
-            {hasBeard && <View style={[styles.beard, { backgroundColor: look.beardColor }]} />}
-          </View>
-          {/* Coat */}
-          <View style={[styles.coat, { backgroundColor: look.coatColor }]}>
-            <View style={styles.patch} />
-            <View style={styles.button} />
-            <View style={[styles.button, { top: 26 }]} />
-          </View>
-          {/* Legs + boots */}
-          <View style={styles.legs}>
-            <View style={styles.boot}>
-              <View style={[styles.toe, { backgroundColor: look.skinTone }]} />
-            </View>
-            <View style={styles.boot} />
-          </View>
-        </Animated.View>
-        )}
-        {/* Pose badge, by his hands */}
-        <Animated.View pointerEvents="none" style={[styles.badge, { opacity: badgeFade, transform: [{ scale: badgeFade.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
-          <Text style={styles.badgeText}>{lastBadge.current}</Text>
-        </Animated.View>
+          {poseImage ? (
+            <Animated.Image source={poseImage} style={[styles.poseImage, { transform: [{ scaleY: bodyScale }] }]} resizeMode="contain" />
+          ) : (
+            <DrawnHobo look={look} eyesClosed={eyesClosed} bodyScale={bodyScale} />
+          )}
+          {/* Pose badge, by his hands */}
+          <Animated.View pointerEvents="none" style={[styles.badge, { opacity: badgeFade, transform: [{ scale: badgeScale }] }]}>
+            <Text style={styles.badgeText}>{lastBadge.current}</Text>
+          </Animated.View>
         </Animated.View>
       </Pressable>
 
       {/* Zzz */}
-      {poseId === 'sleep' && (
-        <Animated.Text
-          style={[
-            styles.zzz,
-            {
-              opacity: zzz.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-              transform: [
-                { translateY: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, -40] }) },
-                { translateX: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) },
-              ],
-            },
-          ]}
-        >
-          Z z z
-        </Animated.Text>
-      )}
+      {poseId === 'sleep' && <Animated.Text style={[styles.zzz, zzzStyle]}>Z z z</Animated.Text>}
 
       {/* Speech bubble */}
       {!!speech && (
@@ -368,6 +389,9 @@ export default function HoboScene({
     </View>
   );
 }
+
+// memo: the Bench re-renders every 500 ms while the timer runs; the scene only redraws when its props change.
+export default memo(HoboScene);
 
 const styles = StyleSheet.create({
   scene: { width: '100%', borderRadius: 24, overflow: 'hidden' },

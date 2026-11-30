@@ -10,12 +10,13 @@ import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
 import { MAX_PLACED_PROPS, PROPS, findProp } from '../data/props';
 import { AnchorId, PropDef } from '../props/types';
-import { anchorOf, canUseProp, freeAnchorFor, visibleProps } from '../state/pro';
+import { anchorOf, canPlace, canUseProp, visibleProps } from '../state/pro';
 import { SEASONAL_DECOR, currentCollection, isAvailable } from '../data/seasonal';
 import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName, activePronouns } from '../state/buddy';
 import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } from '../state/decor';
 import { StoreAction, reducer, useStore } from '../state/store';
+import { isDevBuild } from '../state/devFlag';
 import { C, shadow } from '../theme';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
@@ -37,7 +38,7 @@ export default function ShopScreen() {
   const collection = currentCollection(today);
 
   // ---- Props ----
-  const focusing = state.active?.kind === 'focus'; // read-only while focusing ("Rearranging after the session.")
+  const focusing = state.active?.kind === 'focus'; // read-only while focusing
   const shown = visibleProps(state);
   const sortedProps = [...PROPS.filter((p) => !p.pro), ...PROPS.filter((p) => p.pro)]; // free prop first
   const [club, setClub] = useState<PropDef | null>(null); // "Private Club" sheet for a locked prop
@@ -56,9 +57,8 @@ export default function ShopScreen() {
       setClub(prop);
       return;
     }
-    const direct: StoreAction = { type: 'PLACE_PROP', propId: prop.id };
-    if (freeAnchorFor(now, prop) && reducer(now, direct) !== now) {
-      dispatch(direct);
+    if (canPlace(now, prop)) {
+      dispatch({ type: 'PLACE_PROP', propId: prop.id });
       playSfx('button_tap');
       return;
     }
@@ -67,10 +67,10 @@ export default function ShopScreen() {
     const anchors = (Object.keys(now.placedProps) as AnchorId[]).filter((a) => {
       const held = findProp(now.placedProps[a]!);
       if (held && !canUseProp(now, held)) return false;
-      return reducer(now, { type: 'PLACE_PROP', propId: prop.id, replace: a }) !== now;
+      return canPlace(now, prop, a) !== null;
     });
     if (anchors.length === 0) {
-      Alert.alert('No room in the park', 'That spot is taken. Remove a prop first.');
+      Alert.alert('No room in the park', 'Every place this prop fits is taken. Remove a prop first.');
       return;
     }
     setSwap({ prop, anchors });
@@ -231,12 +231,13 @@ export default function ShopScreen() {
       {/* Props: things the hobo uses. 1 free, the rest for Club (Pro) members. */}
       <Text style={styles.h2}>Props</Text>
       <Text style={styles.sub}>
-        {focusing ? 'Rearranging after the session.' : `${activeName(state)} uses these. Up to ${MAX_PLACED_PROPS} in the park.`}
+        {focusing ? 'Shh, focus time. You can move props after the session.' : `${activeName(state)} uses these. Up to ${MAX_PLACED_PROPS} in the park.`}
       </Text>
       {sortedProps.map((prop) => {
         const anchor = anchorOf(state, prop.id);
         const usable = canUseProp(state, prop);
-        const resting = !!anchor && !usable; // ex-Pro: hidden, spot remembered
+        const resting = !!anchor && !usable; // ex-Pro: hidden, place remembered
+        const overLimit = !!anchor && usable && !shown.some((x) => x.prop.id === prop.id); // placed, but the park is full
         return (
           <Pressable
             key={prop.id}
@@ -246,7 +247,7 @@ export default function ShopScreen() {
           >
             <Text style={styles.emoji}>{prop.emoji}</Text>
             <View style={{ flex: 1 }}>
-              {anchor && usable && (
+              {anchor && usable && !overLimit && (
                 <View style={[styles.badge, { backgroundColor: C.green }]}>
                   <Text style={styles.badgeText}>In the park</Text>
                 </View>
@@ -254,6 +255,7 @@ export default function ShopScreen() {
               <Text style={styles.name}>{prop.name}</Text>
               <Text style={styles.blurb}>{prop.blurb}</Text>
               {resting && <Text style={styles.leaves}>Resting until you rejoin the Club.</Text>}
+              {overLimit && <Text style={styles.leaves}>Resting: the park fits {MAX_PLACED_PROPS} props. Remove one to make room.</Text>}
             </View>
             {!usable ? (
               <View style={styles.proCol}>
@@ -289,12 +291,14 @@ export default function ShopScreen() {
                 {club.emoji} {club.name}
               </Text>
             )}
-            <Text style={styles.sheetBody}>Members only. The doorman is a pigeon, but he is very strict.</Text>
-            <Text style={styles.sheetNote}>Pro (testing): real membership arrives later.</Text>
+            <Text style={styles.sheetBody}>Pro props are for Private Club members. The doorman, Kevin, is a very strict pigeon.</Text>
+            <Text style={styles.sheetNote}>
+              {isDevBuild() ? 'Pro (testing): real membership arrives later.' : 'Memberships open soon. Free props stay free.'}
+            </Text>
             <Pressable style={[styles.btn, styles.sheetBtn]} onPress={() => setClub(null)}>
               <Text style={styles.btnText}>Maybe later</Text>
             </Pressable>
-            {__DEV__ && (
+            {isDevBuild() && (
               <Pressable
                 style={[styles.btn, styles.btnUse, styles.sheetBtn]}
                 onPress={() => {
@@ -302,7 +306,7 @@ export default function ShopScreen() {
                   router.push('/settings');
                 }}
               >
-                <Text style={[styles.btnText, { color: C.ink }]}>Open Settings</Text>
+                <Text style={[styles.btnText, { color: C.ink }]}>Turn on Pro in Settings</Text>
               </Pressable>
             )}
           </Pressable>
@@ -314,7 +318,7 @@ export default function ShopScreen() {
         <Pressable style={styles.backdrop} onPress={() => setSwap(null)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={styles.sheetTitle}>The park is full</Text>
-            <Text style={styles.sheetBody}>Swap {swap?.prop.name} for which one?</Text>
+            <Text style={styles.sheetBody}>Which prop makes room for {swap?.prop.name}?</Text>
             {swap?.anchors.map((a) => {
               const id = state.placedProps[a];
               const old = PROPS.find((p) => p.id === id);
@@ -324,16 +328,15 @@ export default function ShopScreen() {
                   style={[styles.btn, styles.btnUse, styles.sheetBtn]}
                   onPress={() => {
                     const now = latest.current;
-                    const action: StoreAction = { type: 'PLACE_PROP', propId: swap.prop.id, replace: a };
-                    if (reducer(now, action) !== now) {
-                      dispatch(action);
+                    if (canPlace(now, swap.prop, a)) {
+                      dispatch({ type: 'PLACE_PROP', propId: swap.prop.id, replace: a });
                       playSfx('button_tap');
                     }
                     setSwap(null);
                   }}
                 >
                   <Text style={[styles.btnText, { color: C.ink }]}>
-                    {old ? `${old.emoji} ${old.name}` : 'Empty spot'}
+                    {old ? `${old.emoji} ${old.name}` : 'Empty place'}
                   </Text>
                 </Pressable>
               );

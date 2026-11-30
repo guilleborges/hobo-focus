@@ -159,12 +159,12 @@ describe('Spot screen sheets', () => {
     );
     await flush();
     await fireEvent.press(screen.getByLabelText('Gold-Plated Harmonica, Pro'));
-    expect(screen.getByText(/Private Club/)).toBeTruthy();
+    expect(screen.getByText(/'s Private Club$/)).toBeTruthy();
     const now = Date.now();
     await act(async () => store!.dispatch({ type: 'START', timer: { kind: 'focus', startedAt: now, endsAt: now + 25 * MIN, minutes: 25 } }));
-    expect(screen.queryByText(/Private Club/)).toBeNull();
+    expect(screen.queryByText(/'s Private Club$/)).toBeNull();
     await act(async () => store!.dispatch({ type: 'FINISH_FOCUS', success: false, itemId: 'trash', caps: 0 }));
-    expect(screen.queryByText(/Private Club/)).toBeNull();
+    expect(screen.queryByText(/'s Private Club$/)).toBeNull();
   });
 
   it('item 6: "park is full" never offers spots held by resting ex-Pro props', async () => {
@@ -180,5 +180,33 @@ describe('Spot screen sheets', () => {
     await fireEvent.press(screen.getByText('Place'));
     expect(screen.queryByText('The park is full')).toBeNull();
     expect(alert).toHaveBeenCalledWith('No room in the park', expect.any(String));
+  });
+});
+
+describe('prop limit after Pro comes back', () => {
+  it('never shows more than MAX_PLACED_PROPS: free prop first, extra Pro props rest', async () => {
+    mockDev = true;
+    const { MAX_PLACED_PROPS } = require('../src/data/props');
+    const { visibleProps, isResting } = require('../src/state/pro');
+    let s = reducer({ ...initialState, loaded: true }, { type: 'SET_PRO', on: true });
+    for (const id of ['harmonica', 'pigeon_bistro', 'branch_gym']) s = reducer(s, { type: 'PLACE_PROP', propId: id });
+    s = reducer(s, { type: 'SET_PRO', on: false });
+    s = reducer(s, { type: 'PLACE_PROP', propId: 'financial_pages' }); // ex-Pro user places the free prop
+    s = reducer(s, { type: 'SET_PRO', on: true });
+    expect(Object.keys(s.placedProps)).toHaveLength(4); // all placements remembered
+    const shown = visibleProps(s).map((v: { prop: { id: string } }) => v.prop.id);
+    expect(shown).toHaveLength(MAX_PLACED_PROPS);
+    expect(shown).toEqual(['pigeon_bistro', 'financial_pages', 'harmonica']); // anchor order; sky (branch_gym) rests
+    expect(isResting(s, 'branch_gym')).toBe(true);
+    // The Spot screen shows it as resting, not "In the park"
+    await AsyncStorage.setItem(KEY, JSON.stringify({ notifAsked: true, placedProps: s.placedProps, entitlements: s.entitlements }));
+    await render(
+      <StoreProvider>
+        <ShopScreen />
+      </StoreProvider>,
+    );
+    await flush();
+    expect(screen.getAllByText('In the park')).toHaveLength(MAX_PLACED_PROPS);
+    expect(screen.getByText(/Resting: the park fits/)).toBeTruthy();
   });
 });

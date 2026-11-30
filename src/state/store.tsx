@@ -31,9 +31,9 @@ import {
   sessionCounters,
 } from './progress';
 import { setSfxEnabled } from '../sound/sfx';
-import { MAX_PLACED_PROPS, findProp } from '../data/props';
+import { findProp } from '../data/props';
 import { ANCHORS, AnchorId } from '../props/types';
-import { canUseProp, freeAnchorFor, isPro } from './pro';
+import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
@@ -671,25 +671,11 @@ export function reducer(state: State, action: Action): State {
     // ---- Interactive props ----
     case 'PLACE_PROP': {
       const prop = findProp(action.propId);
-      if (!prop || state.active?.kind === 'focus') return state;
-      if (!canUseProp(state, prop)) return state; // Pro prop without Pro
+      const anchor = prop ? canPlace(state, prop, action.replace, action.anchor) : null; // same rules as the Shop
+      if (!anchor) return state;
       const placed = { ...state.placedProps };
-      if (action.replace) {
-        if (!placed[action.replace]) return state;
-        delete placed[action.replace];
-      }
-      if (ANCHORS.some((a) => placed[a] === prop.id)) return state; // each prop at most once
-      const anchor =
-        action.anchor ??
-        (action.replace && prop.anchors.includes(action.replace) ? action.replace : freeAnchorFor({ ...state, placedProps: placed }, prop));
-      if (!anchor || !prop.anchors.includes(anchor) || placed[anchor]) return state; // no room
-      placed[anchor] = prop.id;
-      // The limit counts visible props only (an ex-Pro user can still place the free one)
-      const visible = ANCHORS.filter((a) => {
-        const p = placed[a] ? findProp(placed[a]!) : undefined;
-        return p && canUseProp(state, p);
-      }).length;
-      if (visible > MAX_PLACED_PROPS) return state;
+      if (action.replace) delete placed[action.replace];
+      placed[anchor] = action.propId;
       return { ...state, placedProps: placed };
     }
     case 'REMOVE_PROP': {

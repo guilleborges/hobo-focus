@@ -102,10 +102,10 @@ describe('Spot Props section', () => {
     const view = await openShop();
     await fireEvent.press(screen.getByLabelText(`${LOCKED[0].name}, Pro`));
     expect(screen.getByText("Sir Reginald's Private Club")).toBeTruthy();
-    expect(screen.getByText(/doorman is a pigeon/)).toBeTruthy();
+    expect(screen.getByText(/doorman, Kevin, is a very strict pigeon/)).toBeTruthy();
     expect(screen.getByText(`${LOCKED[0].emoji} ${LOCKED[0].name}`)).toBeTruthy();
     await fireEvent.press(screen.getByText('Maybe later'));
-    expect(screen.queryByText(/doorman is a pigeon/)).toBeNull();
+    expect(screen.queryByText(/doorman, Kevin, is a very strict pigeon/)).toBeNull();
     view.unmount();
   });
 
@@ -133,9 +133,9 @@ describe('Spot Props section', () => {
   it('is read-only during focus and never shows the Club sheet', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const view = await openShop({ active: { kind: 'focus', startedAt: T0, endsAt: T0 + 25 * 60_000, minutes: 25 } });
-    expect(screen.getByText('Rearranging after the session.')).toBeTruthy();
+    expect(screen.getByText('Shh, focus time. You can move props after the session.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(`${LOCKED[0].name}, Pro`));
-    expect(screen.queryByText(/doorman is a pigeon/)).toBeNull();
+    expect(screen.queryByText(/doorman, Kevin, is a very strict pigeon/)).toBeNull();
     await fireEvent.press(screen.getByText('Place'));
     await flush();
     expect(screen.queryByText('In the park')).toBeNull();

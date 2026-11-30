@@ -63,7 +63,7 @@ export const PROPS: PropDef[] = [
         durationMs: 5000,
         lines: [
           'Big merger announced. I was not consulted. Rude.',
-          'Interest rates rising. So is my interest. Ha.',
+          'Interest rates are rising. I have never been more interested.',
           'Gold is up. I shall wear my gold-colored socks.',
         ],
         buddyLines: {
@@ -233,7 +233,7 @@ export const PROPS: PropDef[] = [
           'Knight to bench three. Nobody saw that coming.',
         ],
         buddyLines: {
-          gus: ['A brilliant opening. I shall write a paper. Then sit on it.'],
+          gus: ['My theory: the knight is just a horse with a plan.'],
         },
         sfx: 'prop:chess_clack',
         propAnim: 'wiggle',
@@ -340,7 +340,7 @@ export const PROPS: PropDef[] = [
           'A cheeky little Earl Grey. Very exclusive.',
         ],
         buddyLines: {
-          fifi: ['Vintage tap water, steeped. From the left fountain.'],
+          fifi: ['Pinky up, darling. Higher. Higher. Perfect.'],
         },
         sfx: 'prop:teacup_clink',
         propAnim: 'wiggle',
@@ -366,7 +366,7 @@ export const PROPS: PropDef[] = [
         trigger: 'idle',
         pose: 'drink',
         durationMs: 4000,
-        lines: ['This lemonade has notes of oak and ambition.'],
+        lines: ['This Earl Grey has notes of bergamot and ambition.'],
         sfx: 'prop:teacup_clink',
         propAnim: 'none',
         weight: 2,

@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
+import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
 import { C, shadow } from '../theme';
 
@@ -92,11 +93,11 @@ export default function SettingsScreen() {
         )}
 
         {/* Testing only (Expo Go / dev builds). Removed when real billing ships in Phase 4. */}
-        {__DEV__ && (
+        {isDevBuild() && (
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Pro (testing)</Text>
-              <Text style={styles.muted}>Testing only. Real membership arrives later.</Text>
+              <Text style={styles.muted}>Unlocks all Pro props for testing. No payment.</Text>
             </View>
             <Switch
               value={isPro(state)}
@@ -112,12 +113,13 @@ export default function SettingsScreen() {
         style={styles.reset}
         onPress={() =>
           Alert.alert(
-            'Delete all progress?',
-            // RESET restores the starting state, so the text lists everything that goes.
-            "This erases your bottle caps, stash, decor, props, buddies, tasks and history, plus quests, Honorary Titles, letters and settings. It can't be undone.",
+            'Reset all progress?',
+            // RESET restores the starting state (initialState), so the text lists everything that goes,
+            // including placed props and the Pro testing switch.
+            `This resets your bottle caps, stash, decor, placed props, buddies, tasks and history, plus quests, Honorary Titles, letters and settings${isDevBuild() ? ', and turns Pro (testing) off' : ''}. It can't be undone.`,
             [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete everything', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },
+              { text: 'Reset everything', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },
             ],
           )
         }

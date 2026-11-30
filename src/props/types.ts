@@ -1,6 +1,7 @@
 // Shared types for interactive props (spec: docs/specs/interactive-props.md section 3).
 
 import type { PropSound, SfxEvent } from '../sound/sfx';
+import type { POSES } from './poses'; // type-only: no runtime import cycle
 
 /** Named spots in the scene. One prop per anchor. */
 export type AnchorId =
@@ -23,10 +24,8 @@ export type Trigger =
   | 'reward'       // reward modal closed after a successful session
   | 'fail';        // fail modal closed after a failed session
 
-/** Body poses. Adding a pose = add it here + one entry in POSES (src/props/poses.ts). */
-export type HoboPose =
-  | 'sit' | 'sleep' | 'read' | 'play_music' | 'eat' | 'drink' | 'wave' | 'dance'
-  | 'stretch' | 'pet' | 'warm_hands' | 'point' | 'celebrate' | 'sulk';
+/** Body poses: the names in POSES (src/props/poses.ts). Adding a pose = one entry there. */
+export type HoboPose = keyof typeof POSES;
 
 /** Small animation on the prop itself. */
 export type PropAnim = 'none' | 'wiggle' | 'bounce' | 'glow' | 'spin' | 'float';
@@ -61,4 +60,4 @@ export interface PoseDef {
   badge: string;         // small emoji shown by the hobo, e.g. 'read' -> '📖'
   body: 'none' | 'bob' | 'sway' | 'hop' | 'shake' | 'lean';
 }
-export type PoseTable = Record<HoboPose, PoseDef>; // TypeScript forces one entry per pose
+export type PoseTable = Record<HoboPose, PoseDef>;
