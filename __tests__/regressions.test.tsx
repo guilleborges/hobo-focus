@@ -266,3 +266,30 @@ describe('Bug 8: mystery box reveal only when the purchase happened', () => {
     expect(screen.getByText('Splendid')).toBeTruthy();
   });
 });
+
+// ---------------------------------------------------------------------------
+describe('B1: auto-started focus must never trap the user away from the Bench', () => {
+  it('auto-start after a break sends the user to the Bench', async () => {
+    const { router } = jest.requireMock('expo-router');
+    await seed({ settings: { autoStartFocus: true, breakMin: 5 } });
+    const hook = await mountEngine();
+    await act(async () => hook.result.current.timer.startBreak());
+    expect(router.navigate).not.toHaveBeenCalled();
+    await advance(5 * MIN + 1000);
+    expect(hook.result.current.store.state.active?.kind).toBe('focus');
+    expect(router.navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('tab lock blocks other tabs while focusing but always allows the Bench', () => {
+    const { blocksTab } = require('../src/state/focusLock');
+    expect(blocksTab('index', true)).toBe(false);
+    expect(blocksTab('tasks', true)).toBe(true);
+    expect(blocksTab('log', true)).toBe(true);
+    expect(blocksTab('tasks', false)).toBe(false);
+  });
+
+  it('seasonal blurbs never mention a month the item is not sold in', () => {
+    const snowman = SEASONAL_DECOR.find((d) => d.id === 's_snowman')!;
+    expect(snowman.blurb).not.toMatch(/march/i);
+  });
+});

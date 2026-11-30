@@ -17,30 +17,22 @@ Sell the stuff for bottle caps and fix up his corner of the park.
 
 Save any file and the app on your phone updates instantly.
 
-## What's in Phase 1
+## Features (Phase 2)
 
-- Focus timer (15/25/45/60 minutes, or adjust by ±5), plus breaks
-- Strict mode: leave the app for more than 10 seconds and the session fails
-- Gifts (common / rare / legendary) for finished sessions; trash for failed ones
-- Bottle caps currency: sell your stash, buy decorations
-- The Spot: 16 decorations in 5 slots (shelter, seat, lighting, floor, extras)
-- Hustle Log: minutes today and this week, streak, success rate, history
-- Settings: hobo name, break length, strict mode
-- Everything is saved on the phone
+- **Bench:** focus timer or stopwatch, "Keep going" overtime, pause (limited), short and long breaks, auto-start, strict mode, notifications when time's up
+- **Tasks:** to-do list with colored tags, due dates, subtasks, daily/weekly repeats; pick what you're working on
+- **Rewards:** gifts and trash, bottle caps, daily and weekly quests (The Business Plan), Honorary Titles, monthly goal, weekly cardboard letter
+- **Spot:** decorations, mystery boxes, seasonal collections, collectible hobo buddies
+- **Log:** stats by day, week, month and year, and by tag; settings behind the gear
 
-## Where things live
+## Testing
 
-| File | What it does |
-|---|---|
-| `src/data/catalog.ts` | All items, decorations, prices and loot odds |
-| `src/data/quotes.ts` | Everything the hobo says (add your own jokes here!) |
-| `src/components/HoboScene.tsx` | The drawing of the park and the hobo (placeholder art) |
-| `src/state/store.tsx` | Saved data: caps, stash, decorations, sessions |
-| `src/state/timer.tsx` | Timer, rewards, strict mode |
-| `src/screens/` | The 4 tabs: Bench, Stash, Spot, Log |
+```
+npm test             # 210 automated tests
+npm run typecheck    # TypeScript check
+```
+Phone checklist: `docs/qa/phase-2.md`.
 
-## Roadmap
+## For Claude / the agent team
 
-- **Phase 2:** to-do list with tags, detailed stats, quests and achievements, weekly cardboard letter, ambient sounds (snoring, harmonica, rain), notification when the timer ends
-- **Phase 3:** home screen widget, app blocking (needs a development build)
-- **Phase 4:** Focus Together rooms (backend), Pro subscription (Google Play billing), real illustrations, Play Store release
+See `CLAUDE.md` (team, workflow, code map, roadmap), `docs/specs/` and `docs/style-guide.md`.

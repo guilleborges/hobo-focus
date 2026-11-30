@@ -28,7 +28,7 @@ export type MysteryResult =
 export const DUMPSTER: MysteryBox = {
   id: 'dumpster',
   name: 'Lost & Found Crate',
-  emoji: '🗑️',
+  emoji: '🧳',
   price: 25,
   blurb: "Hand-picked from the city's finest lost-and-found bins.",
   gifts: [

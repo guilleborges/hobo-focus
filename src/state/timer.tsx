@@ -3,6 +3,7 @@
 // and catches you if you leave the app during a focus session (strict mode).
 
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
@@ -202,7 +203,12 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     act({ type: 'CANCEL_BREAK' });
     playSfx('break_end');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    if (stateRef.current.settings.autoStartFocus) beginFocus();
+    if (stateRef.current.settings.autoStartFocus) {
+      beginFocus();
+      // The user may be on another tab or a stack screen (Settings, Quests...).
+      // Bring them to the Bench, the only place they can see the timer and give up.
+      router.navigate('/');
+    }
   }, [act, beginFocus]);
 
   // Tick every half second while a timer runs (but not while waiting on "time's up")

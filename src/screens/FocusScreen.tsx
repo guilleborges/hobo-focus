@@ -48,10 +48,12 @@ export default function FocusScreen() {
     else setSpeech(pickLine(idle));
   }, [focusing, onBreak, idle]);
 
-  // Android back button can't sneak you off the bench while focusing
+  // Android back button can't sneak you out of the app while focusing.
+  // But if a screen sits on top of the Bench (Settings, Quests...), back must still work:
+  // that's the way home to the timer. Only block when there's nowhere to go back to.
   useEffect(() => {
     if (!focusing) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => !router.canGoBack());
     return () => sub.remove();
   }, [focusing]);
 

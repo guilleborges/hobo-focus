@@ -6,6 +6,7 @@ import { Alert, Platform, Text, ToastAndroid } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../../sound/sfx';
 import { activeName } from '../../state/buddy';
+import { blocksTab } from '../../state/focusLock';
 import { useStore } from '../../state/store';
 import { C } from '../../theme';
 
@@ -28,8 +29,8 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.inkSoft,
-        tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: '700', marginTop: 2 },
-        tabBarItemStyle: { paddingTop: 6, paddingBottom: 4 },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+        tabBarItemStyle: { paddingTop: 4 },
         tabBarStyle: {
           backgroundColor: C.card,
           borderTopColor: C.line,
@@ -39,14 +40,15 @@ export default function TabsLayout() {
         },
         sceneStyle: { backgroundColor: C.bg },
       }}
-      screenListeners={{
+      screenListeners={({ route }) => ({
         tabPress: (e) => {
           if (!focusing) return playSfx('button_tap');
+          if (!blocksTab(route.name, focusing)) return; // the Bench is always reachable
           e.preventDefault();
           if (Platform.OS === 'android') ToastAndroid.show(LOCKED, ToastAndroid.SHORT);
           else Alert.alert(LOCKED);
         },
-      }}
+      })}
     >
       <Tabs.Screen name="index" options={{ title: 'Bench', tabBarIcon: icon('🪑') }} />
       <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: icon('📝') }} />
