@@ -9,7 +9,7 @@ import { useTimer } from '../state/timer';
 import { C } from '../theme';
 
 export default function RewardModal() {
-  const { reward, dismissReward, startBreak } = useTimer();
+  const { reward, dismissReward, takeBreak, nextBreakMin } = useTimer();
   const { state } = useStore();
   if (!reward) return null;
   const { item, success, caps, minutes, reason } = reward;
@@ -33,12 +33,9 @@ export default function RewardModal() {
             <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
               <Pressable
                 style={styles.btn}
-                onPress={() => {
-                  dismissReward();
-                  startBreak();
-                }}
+                onPress={takeBreak}
               >
-                <Text style={styles.btnText}>Take a {state.settings.breakMin}-min break</Text>
+                <Text style={styles.btnText}>Take a {nextBreakMin}-min break</Text>
               </Pressable>
               <Pressable style={styles.btnGhost} onPress={dismissReward}>
                 <Text style={styles.btnGhostText}>Nice, thanks</Text>

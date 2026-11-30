@@ -1,14 +1,32 @@
-// The timer "engine": runs the countdown, hands out rewards and trash,
+// The timer "engine": runs the countdown / stopwatch, pauses, breaks,
+// hands out rewards and trash, schedules "time's up" notifications,
 // and catches you if you leave the app during a focus session (strict mode).
 
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { Gift, rollGift, rollTrash } from '../data/catalog';
-import { useStore } from './store';
+import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
+import { playSfx } from '../sound/sfx';
+import { askPermission, cancel, cancelAll, hasPermission, scheduleAt } from './notify';
+import { ActiveTimer, State, reducer, useStore } from './store';
 
 const GRACE_MS = 10_000; // how long you can leave the app before the hobo gets kicked off
+const MAX_MS = MAX_COUNTED_MIN * 60_000;
+const AUTO_BREAK_MS = 10_000; // auto-start break if the reward pop-up is left open this long
+
+const PAUSE_RAN_OUT = 'He waited so long the bench was given to a more punctual gentleman.';
+
+/** Focused time so far (pauses don't count). Never negative, even if the phone clock changes. */
+export function elapsedMs(a: ActiveTimer, now: number) {
+  return Math.max(0, a.baseMs + (a.pausedAt ?? now) - a.runFrom);
+}
+
+/** Time left on a countdown (frozen while paused). */
+export function remainingMs(a: ActiveTimer, now: number) {
+  return Math.max(0, a.endsAt - (a.pausedAt ?? now));
+}
 
 export interface Reward {
   success: boolean;
@@ -19,45 +37,147 @@ export interface Reward {
 }
 
 interface TimerApi {
-  remainingMs: number;
+  remainingMs: number; // countdown time left (or the chosen length when idle)
+  elapsedMs: number; // stopwatch / keep going time
+  pauseLeftMs: number | null; // while a focus is paused: time before it fails
+  canPause: boolean;
+  nextBreakMin: number;
+  nextBreakLong: boolean;
   startFocus: () => void;
   startBreak: () => void;
   stop: () => void; // give up focus / skip break
+  done: () => void; // "Done" in count-up, "Collect" when time is up
+  keepGoing: () => void;
+  pause: () => void;
+  resume: () => void;
   reward: Reward | null;
   dismissReward: () => void;
+  takeBreak: () => void; // close the reward and start a break
 }
 
 const Ctx = createContext<TimerApi | null>(null);
+
+// Which "time's up" notification should exist right now (null = none).
+function wantedNotif(s: State) {
+  const a = s.active;
+  if (!s.settings.notifications || !a || a.pausedAt !== null || a.timeUp || a.mode !== 'countdown') return null;
+  const name = s.hoboName;
+  const key = `${a.kind}-${a.startedAt}-${a.endsAt}`;
+  if (a.kind === 'break') return { key, date: a.endsAt, title: "Break's over.", body: 'The bench misses you.' };
+  if (s.settings.strict)
+    return { key, date: a.endsAt, title: `${name} is waiting!`, body: "Time's up. He's guarding your loot on the bench. Come collect it." };
+  return { key, date: a.endsAt, title: `${name} has awoken.`, body: 'He found something for you.' };
+}
+
+function breakInfo(s: State) {
+  const n = Math.max(1, s.settings.sessionsBeforeLongBreak);
+  const long = s.cycle > 0 && s.cycle % n === 0;
+  return { long, minutes: long ? s.settings.longBreakMin : s.settings.breakMin };
+}
 
 export function TimerProvider({ children }: { children: React.ReactNode }) {
   const { state, dispatch } = useStore();
   const [now, setNow] = useState(Date.now());
   const [reward, setReward] = useState<Reward | null>(null);
+  const [permTick, setPermTick] = useState(0);
   const leftAt = useRef<number | null>(null);
   const checkedStartup = useRef(false);
   const finishedId = useRef<number | null>(null); // stops a session from being rewarded twice
+  const lastTickSec = useRef<number | null>(null);
+  const reminderId = useRef<string | null>(null); // strict-mode "come back!" note
+  const notifRef = useRef<State['notif']>(null);
+  const notifChain = useRef<Promise<void>>(Promise.resolve());
+
+  // Always-fresh copy of the state, so callbacks never use old values.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const act = useCallback(
+    (action: Parameters<typeof reducer>[1]) => {
+      stateRef.current = reducer(stateRef.current, action);
+      dispatch(action);
+    },
+    [dispatch],
+  );
+
   const active = state.active;
+  const maxPauseMs = state.settings.maxPauseMin * 60_000;
 
   const finishFocus = useCallback(
-    (success: boolean, reason?: string) => {
-      if (!state.active || state.active.kind !== 'focus') return;
-      if (finishedId.current === state.active.startedAt) return;
-      finishedId.current = state.active.startedAt;
-      const minutes = state.active.minutes;
+    (wantSuccess: boolean, reason?: string, at = Date.now()) => {
+      const a = stateRef.current.active;
+      if (!a || a.kind !== 'focus') return;
+      if (finishedId.current === a.startedAt) return;
+      finishedId.current = a.startedAt;
+
+      const counted = Math.min(MAX_COUNTED_MIN, Math.floor(elapsedMs(a, at) / 60_000));
+      let success = wantSuccess;
+      let minutes: number;
+      let caps: number;
+      if (a.keepGoing) {
+        // Overtime is never punished: always a success for planned + extra minutes.
+        success = true;
+        reason = undefined;
+        const extra = Math.max(0, counted - a.minutes);
+        minutes = Math.min(MAX_COUNTED_MIN, a.minutes + extra);
+        caps = keepGoingCaps(a.minutes, extra);
+      } else if (a.mode === 'countup') {
+        if (success && counted < COUNTUP_MIN_SUCCESS_MIN) {
+          success = false;
+          reason = `Under ${COUNTUP_MIN_SUCCESS_MIN} minutes doesn't count. He'd barely sat down.`;
+        }
+        minutes = counted;
+        caps = success ? sessionCaps(minutes) : 0;
+      } else {
+        minutes = success ? a.minutes : counted;
+        caps = success ? sessionCaps(minutes) : 0;
+      }
+
       const item = success ? rollGift(minutes) : rollTrash();
-      const caps = success ? Math.max(1, Math.round(minutes / 5)) : 0;
-      dispatch({ type: 'FINISH_FOCUS', success, itemId: item.id, caps });
+      act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes });
       setReward({ success, item, caps, minutes, reason });
+      if (!success) playSfx('session_fail');
+      else if (!a.timeUp) playSfx('session_complete'); // (time-up already played it)
       Haptics.notificationAsync(
         success ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
       ).catch(() => {});
     },
-    [state.active, dispatch],
+    [act],
   );
 
-  // Tick every half second while a timer runs
+  const beginFocus = useCallback(() => {
+    const s = stateRef.current;
+    if (s.active) return;
+    const t = Date.now();
+    if (s.settings.timerMode === 'countup') {
+      act({ type: 'START', timer: { kind: 'focus', mode: 'countup', startedAt: t, endsAt: t + MAX_MS, minutes: 0 } });
+    } else {
+      const minutes = s.settings.focusMin;
+      act({ type: 'START', timer: { kind: 'focus', startedAt: t, endsAt: t + minutes * 60_000, minutes } });
+    }
+    setNow(t);
+    playSfx('session_start');
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+  }, [act]);
+
+  const startBreak = useCallback(() => {
+    const s = stateRef.current;
+    if (s.active) return;
+    const t = Date.now();
+    const { long, minutes } = breakInfo(s);
+    act({ type: 'START', timer: { kind: 'break', startedAt: t, endsAt: t + minutes * 60_000, minutes, long } });
+    setNow(t);
+  }, [act]);
+
+  const endBreak = useCallback(() => {
+    act({ type: 'CANCEL_BREAK' });
+    playSfx('break_end');
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    if (stateRef.current.settings.autoStartFocus) beginFocus();
+  }, [act, beginFocus]);
+
+  // Tick every half second while a timer runs (but not while waiting on "time's up")
   useEffect(() => {
-    if (!active) return;
+    if (!active || active.timeUp) return;
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, [active]);
@@ -76,69 +196,202 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!state.loaded || checkedStartup.current) return;
     checkedStartup.current = true;
+    notifRef.current = state.notif;
     const a = state.active;
-    if (!a) return;
-    if (a.kind === 'break') {
-      if (Date.now() >= a.endsAt) dispatch({ type: 'CANCEL_BREAK' });
+    const t = Date.now();
+    if (!a) {
+      cancelAll(); // clean up any leftover notification from a killed session
       return;
     }
-    if (state.settings.strict) finishFocus(false, 'You closed the app, so he got kicked off the bench.');
-  }, [state.loaded, state.active, state.settings.strict, finishFocus, dispatch]);
-
-  // Timer reached zero
-  useEffect(() => {
-    if (!checkedStartup.current || !active || now < active.endsAt) return;
-    if (active.kind === 'focus') finishFocus(true);
-    else {
-      dispatch({ type: 'CANCEL_BREAK' });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    if (a.kind === 'break') {
+      if (a.pausedAt === null && t >= a.endsAt) act({ type: 'CANCEL_BREAK' });
+      return;
     }
-  }, [now, active, finishFocus, dispatch]);
+    if (a.pausedAt !== null) {
+      // Leaving while paused is allowed, but the pause clock kept running
+      if (t - a.pausedAt >= maxPauseMs) finishFocus(false, PAUSE_RAN_OUT);
+      return;
+    }
+    if (a.timeUp) return;
+    if (state.settings.strict) finishFocus(false, 'You closed the app, so he got kicked off the bench.');
+  }, [state.loaded, state.active, state.notif, state.settings.strict, maxPauseMs, finishFocus, act]);
+
+  // Time-based events: time up, count-up limit, break over, pause ran out
+  useEffect(() => {
+    if (!checkedStartup.current || !active) return;
+    if (active.pausedAt !== null) {
+      if (active.kind === 'focus' && now - active.pausedAt >= maxPauseMs) finishFocus(false, PAUSE_RAN_OUT);
+      return;
+    }
+    if (active.kind === 'break') {
+      if (now >= active.endsAt) endBreak();
+      return;
+    }
+    if (active.timeUp || now < active.endsAt) return;
+    if (active.mode === 'countdown') {
+      act({ type: 'TIME_UP' }); // the Bench now offers "Collect" or "Keep going"
+      playSfx('session_complete');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } else {
+      finishFocus(true); // count-up reached the max minutes
+    }
+  }, [now, active, maxPauseMs, finishFocus, endBreak, act]);
+
+  // Tick sound once per second in the last 10 seconds of a countdown
+  useEffect(() => {
+    if (!active || active.pausedAt !== null || active.timeUp || active.mode !== 'countdown') return;
+    const sec = Math.ceil((active.endsAt - now) / 1000);
+    if (sec >= 1 && sec <= 10 && lastTickSec.current !== sec) {
+      lastTickSec.current = sec;
+      playSfx('tick_last_10s');
+    }
+  }, [now, active]);
+
+  // Keep exactly one "time's up" notification in sync with the timer.
+  // Pause, stop, fail and skip cancel it; resume reschedules it.
+  useEffect(() => {
+    if (!checkedStartup.current) return;
+    notifChain.current = notifChain.current
+      .then(async () => {
+        const want = wantedNotif(stateRef.current);
+        const have = notifRef.current;
+        if (want?.key === have?.key) return;
+        if (have) await cancel(have.id);
+        notifRef.current = null;
+        if (want && want.date > Date.now() && (await hasPermission())) {
+          const id = await scheduleAt(want.date, want.title, want.body);
+          if (id) notifRef.current = { id, key: want.key };
+        }
+        dispatch({ type: 'SET_NOTIF', notif: notifRef.current });
+      })
+      .catch(() => {});
+  }, [state.loaded, state.active, state.settings.notifications, state.settings.strict, state.hoboName, permTick, dispatch]);
 
   // Strict mode: leaving the app counts as giving up (after a short grace period)
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background' || s === 'inactive') {
-        if (leftAt.current === null) leftAt.current = Date.now();
-      } else if (s === 'active') {
+    const sub = AppState.addEventListener('change', (st) => {
+      const s = stateRef.current;
+      const a = s.active;
+      if (st === 'background' || st === 'inactive') {
+        if (leftAt.current !== null) return;
+        leftAt.current = Date.now();
+        // Strict mode: send a quick "he's waiting, come back!" reminder
+        if (a?.kind === 'focus' && s.settings.strict && s.settings.notifications && a.pausedAt === null && !a.timeUp && reminderId.current === null) {
+          reminderId.current = 'pending';
+          scheduleAt(Date.now() + 1000, `${s.hoboName} is waiting!`, 'Come back within 10 seconds, or a park ranger takes his bench.').then((id) => {
+            reminderId.current = id;
+          });
+        }
+      } else if (st === 'active') {
         const left = leftAt.current;
         leftAt.current = null;
-        setNow(Date.now());
-        if (left && state.active?.kind === 'focus' && state.settings.strict && Date.now() - left > GRACE_MS && Date.now() < state.active.endsAt) {
-          finishFocus(false, 'You left the app, so a park ranger kicked him off the bench.');
-        }
+        if (reminderId.current && reminderId.current !== 'pending') cancel(reminderId.current);
+        reminderId.current = null;
+        const t = Date.now();
+        setNow(t);
+        if (!left || !a || a.kind !== 'focus' || !s.settings.strict || t - left <= GRACE_MS) return;
+        if (a.pausedAt !== null) return; // paused: leaving is fine
+        if (a.keepGoing) return finishFocus(true, undefined, left); // overtime: keep what you earned
+        // Countdown: only fail if the timer was still running after the grace period
+        if (a.mode === 'countdown' && left + GRACE_MS >= a.endsAt) return;
+        finishFocus(false, 'You left the app, so a park ranger kicked him off the bench.', left);
       }
     });
     return () => sub.remove();
-  }, [state.active, state.settings.strict, finishFocus]);
+  }, [finishFocus]);
 
+  // Auto-start break: if the success pop-up is left open, start the break after 10 s
+  useEffect(() => {
+    if (!reward?.success || !state.settings.autoStartBreaks) return;
+    const id = setTimeout(() => {
+      setReward(null);
+      startBreak();
+    }, AUTO_BREAK_MS);
+    return () => clearTimeout(id);
+  }, [reward, state.settings.autoStartBreaks, startBreak]);
+
+  // First focus ever: explain notifications, then ask (before the timer starts,
+  // so the system pop-up can't trip strict mode).
   const startFocus = useCallback(() => {
-    const t = Date.now();
-    const minutes = state.settings.focusMin;
-    dispatch({ type: 'START', timer: { kind: 'focus', startedAt: t, endsAt: t + minutes * 60_000, minutes } });
-    setNow(t);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-  }, [state.settings.focusMin, dispatch]);
-
-  const startBreak = useCallback(() => {
-    const t = Date.now();
-    const minutes = state.settings.breakMin;
-    dispatch({ type: 'START', timer: { kind: 'break', startedAt: t, endsAt: t + minutes * 60_000, minutes } });
-    setNow(t);
-  }, [state.settings.breakMin, dispatch]);
+    const s = stateRef.current;
+    if (s.active) return;
+    if (!s.settings.notifications || s.notifAsked) return beginFocus();
+    act({ type: 'NOTIF_ASKED' });
+    Alert.alert(
+      'A note from the bench',
+      `When your timer ends, ${s.hoboName} would like to send you a little note. He only writes when it matters. He's a busy man.`,
+      [
+        { text: 'Not now', style: 'cancel', onPress: beginFocus },
+        {
+          text: 'Sure',
+          onPress: () => {
+            askPermission().finally(() => {
+              setPermTick((n) => n + 1);
+              beginFocus();
+            });
+          },
+        },
+      ],
+      { cancelable: false },
+    );
+  }, [act, beginFocus]);
 
   const stop = useCallback(() => {
-    if (state.active?.kind === 'focus') finishFocus(false);
-    else dispatch({ type: 'CANCEL_BREAK' });
-  }, [state.active, finishFocus, dispatch]);
+    const a = stateRef.current.active;
+    if (a?.kind === 'focus') finishFocus(false);
+    else if (a) act({ type: 'CANCEL_BREAK' });
+  }, [finishFocus, act]);
 
-  const remainingMs = active ? Math.max(0, active.endsAt - now) : state.settings.focusMin * 60_000;
+  const done = useCallback(() => finishFocus(true), [finishFocus]);
 
-  return (
-    <Ctx.Provider value={{ remainingMs, startFocus, startBreak, stop, reward, dismissReward: () => setReward(null) }}>
-      {children}
-    </Ctx.Provider>
-  );
+  const keepGoing = useCallback(() => {
+    act({ type: 'KEEP_GOING', at: Date.now(), maxMs: MAX_MS });
+    setNow(Date.now());
+  }, [act]);
+
+  const pause = useCallback(() => {
+    const a = stateRef.current.active;
+    if (!a || (a.kind === 'focus' && a.pauses >= PAUSES_PER_SESSION)) return;
+    act({ type: 'PAUSE', at: Date.now() });
+  }, [act]);
+
+  const resume = useCallback(() => {
+    act({ type: 'RESUME', at: Date.now() });
+    setNow(Date.now());
+  }, [act]);
+
+  const dismissReward = useCallback(() => {
+    const wasSuccess = reward?.success;
+    setReward(null);
+    if (wasSuccess && stateRef.current.settings.autoStartBreaks) startBreak();
+  }, [reward, startBreak]);
+
+  const takeBreak = useCallback(() => {
+    setReward(null);
+    startBreak();
+  }, [startBreak]);
+
+  const next = breakInfo(state);
+  const api: TimerApi = {
+    remainingMs: active ? remainingMs(active, now) : state.settings.focusMin * 60_000,
+    elapsedMs: active ? elapsedMs(active, now) : 0,
+    pauseLeftMs: active?.kind === 'focus' && active.pausedAt !== null ? Math.max(0, maxPauseMs - (now - active.pausedAt)) : null,
+    canPause: !!active && !active.timeUp && (active.kind === 'break' || active.pauses < PAUSES_PER_SESSION),
+    nextBreakMin: next.minutes,
+    nextBreakLong: next.long,
+    startFocus,
+    startBreak,
+    stop,
+    done,
+    keepGoing,
+    pause,
+    resume,
+    reward,
+    dismissReward,
+    takeBreak,
+  };
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 
 export function useTimer() {
@@ -146,3 +399,4 @@ export function useTimer() {
   if (!ctx) throw new Error('useTimer must be used inside TimerProvider');
   return ctx;
 }
+

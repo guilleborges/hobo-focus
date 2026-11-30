@@ -1,9 +1,11 @@
 // Hustle Log: simple stats + settings.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { findGift } from '../data/catalog';
-import { useStore } from '../state/store';
+import { PAUSE_MIN_RANGE } from '../data/tuning';
+import { hasPermission } from '../state/notify';
+import { Settings, useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
 const dayKey = (t: number) => new Date(t).toDateString();
@@ -20,9 +22,48 @@ function streakDays(times: number[]) {
   return streak;
 }
 
+// Small helpers for the settings card
+type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
+type BoolKey = 'strict' | 'autoStartBreaks' | 'autoStartFocus' | 'notifications';
+
 export default function LogScreen() {
   const { state, dispatch } = useStore();
   const [name, setName] = useState(state.hoboName);
+  const [notifAllowed, setNotifAllowed] = useState(true);
+  const set = (settings: Partial<Settings>) => dispatch({ type: 'SETTINGS', settings });
+
+  // Show a hint if notifications are blocked in the phone settings
+  useEffect(() => {
+    hasPermission().then(setNotifAllowed);
+  }, [state.notifAsked]);
+
+  const Chips = ({ label, k, options, unit = ' min' }: { label: string; k: NumKey; options: number[]; unit?: string }) => (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.chips}>
+        {options.map((m) => (
+          <Pressable key={m} style={[styles.chip, state.settings[k] === m && styles.chipOn]} onPress={() => set({ [k]: m })}>
+            <Text style={[styles.chipText, state.settings[k] === m && { color: '#fff' }]}>
+              {m}
+              {unit}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+
+  const Toggle = ({ label, k, hint }: { label: string; k: BoolKey; hint: string }) => (
+    <View style={styles.switchRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.muted}>{hint}</Text>
+      </View>
+      <Switch value={state.settings[k]} onValueChange={(v) => set({ [k]: v })} trackColor={{ true: C.accent, false: C.line }} />
+    </View>
+  );
+
+  const pauseOptions = [1, 3, 5, 10].filter((m) => m >= PAUSE_MIN_RANGE.min && m <= PAUSE_MIN_RANGE.max);
   const wins = state.sessions.filter((s) => s.success);
   const today = wins.filter((s) => dayKey(s.startedAt) === dayKey(Date.now()));
   const weekAgo = Date.now() - 7 * 86400000;
@@ -78,30 +119,27 @@ export default function LogScreen() {
           maxLength={24}
         />
 
-        <Text style={styles.label}>Break length</Text>
+        <Text style={styles.label}>Timer mode</Text>
         <View style={styles.chips}>
-          {[3, 5, 10, 15].map((m) => (
-            <Pressable
-              key={m}
-              style={[styles.chip, state.settings.breakMin === m && styles.chipOn]}
-              onPress={() => dispatch({ type: 'SETTINGS', settings: { breakMin: m } })}
-            >
-              <Text style={[styles.chipText, state.settings.breakMin === m && { color: '#fff' }]}>{m} min</Text>
+          {(['countdown', 'countup'] as const).map((m) => (
+            <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => set({ timerMode: m })}>
+              <Text style={[styles.chipText, state.settings.timerMode === m && { color: '#fff' }]}>{m === 'countdown' ? 'Timer' : 'Stopwatch'}</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Strict mode</Text>
-            <Text style={styles.muted}>Leaving the app during focus counts as giving up.</Text>
-          </View>
-          <Switch
-            value={state.settings.strict}
-            onValueChange={(v) => dispatch({ type: 'SETTINGS', settings: { strict: v } })}
-            trackColor={{ true: C.accent, false: C.line }}
-          />
-        </View>
+        <Chips label="Break length" k="breakMin" options={[3, 5, 10, 15]} />
+        <Chips label="Long break length" k="longBreakMin" options={[10, 15, 20, 30]} />
+        <Chips label="Long break after" k="sessionsBeforeLongBreak" options={[2, 3, 4, 5, 6]} unit=" sessions" />
+        <Chips label="Longest pause" k="maxPauseMin" options={pauseOptions} />
+
+        <Toggle label="Strict mode" k="strict" hint="Leaving the app during focus counts as giving up." />
+        <Toggle label="Auto-start breaks" k="autoStartBreaks" hint="The break starts by itself after a finished session." />
+        <Toggle label="Auto-start focus" k="autoStartFocus" hint="The next session starts by itself when a break ends." />
+        <Toggle label="Notifications" k="notifications" hint="A note from the bench when your timer ends." />
+        {state.settings.notifications && state.notifAsked && !notifAllowed && (
+          <Text style={styles.warn}>Notifications are blocked. Turn them on for Expo Go / Hobodoro in your phone settings.</Text>
+        )}
       </View>
 
       <Pressable
@@ -133,7 +171,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 16, padding: 14, ...shadow },
   label: { fontWeight: '700', color: C.ink, marginBottom: 6, marginTop: 6 },
   input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, color: C.ink, backgroundColor: '#fff', marginBottom: 6 },
-  chips: { flexDirection: 'row', gap: 8, marginBottom: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  warn: { color: '#B0413E', fontSize: 12, marginTop: 4 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontWeight: '700', color: C.ink, fontSize: 13 },

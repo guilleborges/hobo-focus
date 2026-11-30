@@ -3,6 +3,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RARITY_COLORS, findGift } from '../data/catalog';
+import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -12,6 +13,11 @@ export default function StashScreen() {
     .map(([id, count]) => ({ gift: findGift(id), count }))
     .filter((e) => e.gift && e.count > 0)
     .sort((a, b) => b.gift!.value - a.gift!.value);
+
+  const sell = (itemId: string, count: number) => {
+    dispatch({ type: 'SELL', itemId, count });
+    playSfx('item_sold');
+  };
 
   const totalValue = entries.reduce((sum, e) => sum + e.gift!.value * e.count, 0);
 
@@ -37,7 +43,7 @@ export default function StashScreen() {
                 <Text style={[styles.rarity, { color: RARITY_COLORS[gift!.rarity] }]}>{gift!.rarity.toUpperCase()}</Text>
                 <Text style={styles.blurb}>{gift!.blurb}</Text>
               </View>
-              <Pressable style={styles.sell} onPress={() => dispatch({ type: 'SELL', itemId: gift!.id, count: 1 })}>
+              <Pressable style={styles.sell} onPress={() => sell(gift!.id, 1)}>
                 <Text style={styles.sellText}>Sell</Text>
                 <Text style={styles.sellPrice}>+{gift!.value} 🧢</Text>
               </Pressable>
@@ -45,7 +51,10 @@ export default function StashScreen() {
           ))}
           <Pressable
             style={styles.sellAll}
-            onPress={() => entries.forEach((e) => dispatch({ type: 'SELL', itemId: e.gift!.id, count: e.count }))}
+            onPress={() => {
+              entries.forEach((e) => dispatch({ type: 'SELL', itemId: e.gift!.id, count: e.count }));
+              playSfx('item_sold');
+            }}
           >
             <Text style={styles.sellAllText}>Sell everything (+{totalValue} 🧢)</Text>
           </Pressable>

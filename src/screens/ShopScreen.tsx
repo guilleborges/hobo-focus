@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import { DECOR, SLOT_LABELS, Slot } from '../data/catalog';
+import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -21,7 +22,13 @@ export default function ShopScreen() {
     }
     Alert.alert(`Buy ${name}?`, `It costs ${price} bottle caps.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Buy', onPress: () => dispatch({ type: 'BUY', decorId: id }) },
+      {
+        text: 'Buy',
+        onPress: () => {
+          dispatch({ type: 'BUY', decorId: id });
+          playSfx('item_bought');
+        },
+      },
     ]);
   };
 

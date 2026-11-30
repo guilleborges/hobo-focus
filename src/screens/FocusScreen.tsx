@@ -1,26 +1,35 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import { BREAK_LINES, FOCUS_LINES, IDLE_LINES, pickLine } from '../data/quotes';
+import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { useTimer } from '../state/timer';
 import { C, shadow } from '../theme';
 
 const PRESETS = [15, 25, 45, 60];
 
-const fmt = (ms: number) => {
-  const total = Math.ceil(ms / 1000);
+const fmt = (ms: number, roundUp = true) => {
+  const total = roundUp ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 };
 
+// Plays the tap sound, then does the action
+const tap = (fn: () => void) => () => {
+  playSfx('button_tap');
+  fn();
+};
+
 export default function FocusScreen() {
   const { state, dispatch } = useStore();
-  const { remainingMs, startFocus, startBreak, stop } = useTimer();
+  const t = useTimer();
   const active = state.active;
   const focusing = active?.kind === 'focus';
   const onBreak = active?.kind === 'break';
+  const paused = active?.pausedAt != null;
+  const countingUp = active ? active.mode === 'countup' : state.settings.timerMode === 'countup';
   const [speech, setSpeech] = useState(pickLine(IDLE_LINES));
 
   useEffect(() => {
@@ -29,56 +38,91 @@ export default function FocusScreen() {
     else setSpeech(pickLine(IDLE_LINES));
   }, [focusing, onBreak]);
 
+  // Android back button can't sneak you off the bench while focusing
+  useEffect(() => {
+    if (!focusing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [focusing]);
+
   const lastSession = state.sessions[0];
   const justFinished = !active && lastSession?.success && Date.now() - lastSession.startedAt < (lastSession.minutes + 5) * 60_000;
+  const n = Math.max(1, state.settings.sessionsBeforeLongBreak);
 
   const setMinutes = (m: number) => dispatch({ type: 'SETTINGS', settings: { focusMin: Math.max(1, Math.min(120, m)) } });
+  const setMode = (timerMode: 'countdown' | 'countup') => dispatch({ type: 'SETTINGS', settings: { timerMode } });
 
   const confirmGiveUp = () =>
     Alert.alert('Give up?', `${state.hoboName} will be very disappointed. And you'll get trash.`, [
       { text: 'Keep going', style: 'cancel' },
-      { text: 'Give up', style: 'destructive', onPress: stop },
+      { text: 'Give up', style: 'destructive', onPress: t.stop },
     ]);
+
+  let status = 'is waiting for you to get to work.';
+  if (active?.timeUp) status = 'woke up with something for you!';
+  else if (paused && focusing) status = 'steps away to take an important call (from a pigeon).';
+  else if (active?.keepGoing) status = "Overtime! He's billing this to the city.";
+  else if (focusing) status = 'is napping on the job. You focus.';
+  else if (onBreak && active?.long) status = "Long lunch. Executives call this 'strategy'.";
+  else if (onBreak) status = 'is on a break. So are you.';
+
+  const clock = countingUp && !onBreak ? fmt(t.elapsedMs, false) : fmt(t.remainingMs);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <HoboScene
-        sleeping={focusing}
+        sleeping={focusing && !paused && !active?.timeUp}
         equipped={state.equipped}
         speech={speech}
         onPressHobo={() => setSpeech(pickLine(focusing ? FOCUS_LINES : IDLE_LINES))}
       />
 
       <Text style={styles.name}>{state.hoboName}</Text>
-      <Text style={styles.status}>
-        {focusing ? 'is napping on the job. You focus.' : onBreak ? 'is on a break. So are you.' : 'is waiting for you to get to work.'}
-      </Text>
+      <Text style={styles.status}>{status}</Text>
 
-      <Text style={[styles.timer, onBreak && { color: C.green }]}>{fmt(remainingMs)}</Text>
+      <Text style={[styles.timer, onBreak && { color: C.green }, paused && { opacity: 0.5 }]}>{clock}</Text>
+      {(!active || focusing) && (
+        <Text style={styles.cycle}>
+          Session {(state.cycle % n) + 1} of {n}
+        </Text>
+      )}
+      {t.pauseLeftMs !== null && <Text style={styles.pauseLeft}>Paused. Back in {fmt(t.pauseLeftMs)} or he loses the bench.</Text>}
 
       {!active && (
         <>
           <View style={styles.row}>
-            <Pressable style={styles.small} onPress={() => setMinutes(state.settings.focusMin - 5)}>
-              <Text style={styles.smallText}>−5</Text>
-            </Pressable>
-            {PRESETS.map((m) => (
-              <Pressable key={m} style={[styles.chip, state.settings.focusMin === m && styles.chipOn]} onPress={() => setMinutes(m)}>
-                <Text style={[styles.chipText, state.settings.focusMin === m && { color: '#fff' }]}>{m}</Text>
+            {(['countdown', 'countup'] as const).map((m) => (
+              <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => setMode(m)}>
+                <Text style={[styles.chipText, state.settings.timerMode === m && { color: '#fff' }]}>
+                  {m === 'countdown' ? '⏳ Timer' : '⏱️ Stopwatch'}
+                </Text>
               </Pressable>
             ))}
-            <Pressable style={styles.small} onPress={() => setMinutes(state.settings.focusMin + 5)}>
-              <Text style={styles.smallText}>+5</Text>
-            </Pressable>
           </View>
 
-          <Pressable style={({ pressed }) => [styles.big, pressed && { backgroundColor: C.accentDark }]} onPress={startFocus}>
+          {!countingUp && (
+            <View style={styles.row}>
+              <Pressable style={styles.small} onPress={() => setMinutes(state.settings.focusMin - 5)}>
+                <Text style={styles.smallText}>−5</Text>
+              </Pressable>
+              {PRESETS.map((m) => (
+                <Pressable key={m} style={[styles.chip, state.settings.focusMin === m && styles.chipOn]} onPress={() => setMinutes(m)}>
+                  <Text style={[styles.chipText, state.settings.focusMin === m && { color: '#fff' }]}>{m}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.small} onPress={() => setMinutes(state.settings.focusMin + 5)}>
+                <Text style={styles.smallText}>+5</Text>
+              </Pressable>
+            </View>
+          )}
+
+          <Pressable style={({ pressed }) => [styles.big, pressed && { backgroundColor: C.accentDark }]} onPress={tap(t.startFocus)}>
             <Text style={styles.bigText}>Start hustling</Text>
           </Pressable>
 
           {justFinished && (
-            <Pressable style={styles.secondary} onPress={startBreak}>
-              <Text style={styles.secondaryText}>Take a {state.settings.breakMin}-min break</Text>
+            <Pressable style={styles.secondary} onPress={tap(t.startBreak)}>
+              <Text style={styles.secondaryText}>Take a {t.nextBreakMin}-min break</Text>
             </Pressable>
           )}
 
@@ -88,15 +132,47 @@ export default function FocusScreen() {
         </>
       )}
 
-      {focusing && (
-        <Pressable style={styles.secondary} onPress={confirmGiveUp}>
-          <Text style={styles.secondaryText}>Give up</Text>
-        </Pressable>
+      {/* Countdown finished: collect now, or keep going */}
+      {active?.timeUp && (
+        <>
+          <Pressable style={styles.big} onPress={tap(t.done)}>
+            <Text style={styles.bigText}>Collect reward</Text>
+          </Pressable>
+          <Pressable style={styles.secondary} onPress={tap(t.keepGoing)}>
+            <Text style={styles.secondaryText}>Keep going</Text>
+          </Pressable>
+        </>
       )}
-      {onBreak && (
-        <Pressable style={styles.secondary} onPress={stop}>
-          <Text style={styles.secondaryText}>Skip break</Text>
-        </Pressable>
+
+      {active && !active.timeUp && (
+        <View style={styles.row}>
+          {focusing && countingUp && (
+            <Pressable style={[styles.secondary, styles.primaryOutline]} onPress={tap(t.done)}>
+              <Text style={[styles.secondaryText, { color: C.accent }]}>Done</Text>
+            </Pressable>
+          )}
+          {paused ? (
+            <Pressable style={styles.secondary} onPress={tap(t.resume)}>
+              <Text style={styles.secondaryText}>Resume</Text>
+            </Pressable>
+          ) : (
+            t.canPause && (
+              <Pressable style={styles.secondary} onPress={tap(t.pause)}>
+                <Text style={styles.secondaryText}>Pause</Text>
+              </Pressable>
+            )
+          )}
+          {focusing && !active.keepGoing && (
+            <Pressable style={styles.secondary} onPress={tap(confirmGiveUp)}>
+              <Text style={styles.secondaryText}>Give up</Text>
+            </Pressable>
+          )}
+          {onBreak && (
+            <Pressable style={styles.secondary} onPress={tap(t.stop)}>
+              <Text style={styles.secondaryText}>Skip break</Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </ScrollView>
   );
@@ -105,9 +181,11 @@ export default function FocusScreen() {
 const styles = StyleSheet.create({
   container: { padding: 16, alignItems: 'center', paddingBottom: 40 },
   name: { marginTop: 14, fontSize: 22, fontWeight: '800', color: C.ink },
-  status: { fontSize: 14, color: C.inkSoft, marginTop: 2 },
-  timer: { fontSize: 68, fontWeight: '800', color: C.ink, marginVertical: 10, fontVariant: ['tabular-nums'] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  status: { fontSize: 14, color: C.inkSoft, marginTop: 2, textAlign: 'center' },
+  timer: { fontSize: 68, fontWeight: '800', color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] },
+  cycle: { fontSize: 13, color: C.inkSoft, marginBottom: 10 },
+  pauseLeft: { fontSize: 13, color: '#B0413E', marginBottom: 8, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16, flexWrap: 'wrap', justifyContent: 'center' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontWeight: '700', color: C.ink },
@@ -116,6 +194,7 @@ const styles = StyleSheet.create({
   big: { backgroundColor: C.accent, paddingVertical: 16, paddingHorizontal: 48, borderRadius: 30, ...shadow },
   bigText: { color: '#fff', fontSize: 18, fontWeight: '800' },
   secondary: { marginTop: 14, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, borderWidth: 2, borderColor: C.line },
+  primaryOutline: { borderColor: C.accent },
   secondaryText: { color: C.inkSoft, fontWeight: '700', fontSize: 15 },
   hint: { marginTop: 16, fontSize: 12, color: C.inkSoft, textAlign: 'center', paddingHorizontal: 20 },
 });
