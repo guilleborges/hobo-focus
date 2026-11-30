@@ -58,6 +58,7 @@ export interface ActiveTimer {
   timeUp: boolean; // countdown hit zero, waiting for "Collect" or "Keep going"
   keepGoing: boolean; // overtime after a finished countdown
   long: boolean; // long break
+  leftAt?: number | null; // when the user left the app (saved, so a killed app still knows)
   taskId?: string; // "Working on" picked on the Bench when this focus started
   tagId?: string;
 }
@@ -227,7 +228,7 @@ export function migrate(raw: unknown): State {
     stash: isObj(r.stash) ? r.stash : {},
     equipped: isObj(r.equipped) ? r.equipped : { ...initialState.equipped },
     owned: Array.isArray(r.owned) ? r.owned : [...initialState.owned],
-    sessions: Array.isArray(r.sessions) ? r.sessions : [],
+    sessions: Array.isArray(r.sessions) ? r.sessions.filter((x: unknown) => isObj(x) && typeof x.startedAt === 'number') : [],
     loaded: true,
   };
 
@@ -280,6 +281,7 @@ type Action =
   | { type: 'PAUSE'; at: number }
   | { type: 'RESUME'; at: number }
   | { type: 'TIME_UP' }
+  | { type: 'LEFT_APP'; at: number | null } // null = back in the app
   | { type: 'KEEP_GOING'; at: number; maxMs: number }
   | { type: 'FINISH_FOCUS'; success: boolean; itemId: string; caps: number; minutes?: number; at?: number }
   | { type: 'SET_NOTIF'; notif: State['notif'] }
@@ -353,6 +355,11 @@ export function reducer(state: State, action: Action): State {
       if (!a || a.pausedAt === null) return state;
       const pausedFor = Math.max(0, action.at - a.pausedAt);
       return { ...state, active: { ...a, pausedAt: null, runFrom: a.runFrom + pausedFor, endsAt: a.endsAt + pausedFor } };
+    }
+    case 'LEFT_APP': {
+      const a = state.active;
+      if (!a || (a.leftAt ?? null) === action.at) return state;
+      return { ...state, active: { ...a, leftAt: action.at } };
     }
     case 'TIME_UP': {
       const a = state.active;
@@ -614,8 +621,9 @@ export function reducer(state: State, action: Action): State {
         legendary = isLegendary(r.giftId) ? 1 : 0;
       } else if (r.kind === 'decor') {
         const d = findAnyDecor(r.decorId);
-        if (!d) return state;
-        if (!next.owned.includes(d.id)) next.owned = [...next.owned, d.id];
+        // Already owned (e.g. the roll used an old list): no charge, nothing happens
+        if (!d || state.owned.includes(d.id)) return state;
+        next.owned = [...next.owned, d.id];
         next.equipped = { ...next.equipped, [d.slot]: d.id };
       } else {
         next.caps += Math.max(0, r.caps); // whole pool owned: money back instead
@@ -633,30 +641,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load once on startup
+  // Load once on startup. Saving stays OFF until a read really worked:
+  // if the phone can't read the save, we must never overwrite it with a fresh one.
+  const canSave = useRef(false);
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then(async (raw) => {
-        if (!raw) return dispatch({ type: 'LOAD', state: {} });
-        try {
-          dispatch({ type: 'LOAD', state: JSON.parse(raw) });
-        } catch {
-          // Broken save: keep a copy so nothing is lost for good, then start fresh.
-          await AsyncStorage.setItem(BACKUP_KEY, raw).catch(() => {});
-          dispatch({ type: 'LOAD', state: {} });
-        }
-      })
-      .catch(() => dispatch({ type: 'LOAD', state: {} }));
+    let alive = true;
+    const read = () => AsyncStorage.getItem(STORAGE_KEY);
+    read()
+      .catch(() => read()) // storage hiccup: try once more
+      .then(
+        async (raw) => {
+          if (!alive) return;
+          canSave.current = true;
+          if (!raw) return dispatch({ type: 'LOAD', state: {} });
+          try {
+            dispatch({ type: 'LOAD', state: JSON.parse(raw) });
+          } catch {
+            // Broken save: keep a copy so nothing is lost for good, then start fresh.
+            await AsyncStorage.setItem(BACKUP_KEY, raw).catch(() => {});
+            dispatch({ type: 'LOAD', state: {} });
+          }
+        },
+        () => {
+          // Still can't read: run on defaults in memory, but saving stays blocked (the real save is untouched).
+          if (alive) dispatch({ type: 'LOAD', state: {} });
+        },
+      );
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  // Save (debounced) whenever something changes
+  // Save (debounced) whenever something changes. Leaving the app saves right away,
+  // so Android killing the app in the background can't lose when you left.
+  const savedLeftAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!state.loaded) return;
+    if (!state.loaded || !canSave.current) return;
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    saveTimeout.current = setTimeout(() => {
-      const { loaded, ...toSave } = state;
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)).catch(() => {});
-    }, 300);
+    const leftAt = state.active?.leftAt ?? null;
+    const urgent = leftAt !== null && leftAt !== savedLeftAt.current;
+    savedLeftAt.current = leftAt;
+    saveTimeout.current = setTimeout(
+      () => {
+        const { loaded, ...toSave } = state;
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)).catch(() => {});
+      },
+      urgent ? 0 : 300,
+    );
   }, [state]);
 
   // Let the sound module know if sounds are on

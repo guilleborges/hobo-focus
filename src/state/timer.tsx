@@ -7,6 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { Gift, rollGift, rollTrash } from '../data/catalog';
+import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
 import { playSfx } from '../sound/sfx';
 import { activeName } from './buddy';
@@ -35,6 +36,7 @@ export interface Reward {
   caps: number;
   minutes: number;
   reason?: string;
+  quote: string; // the hobo's line, picked once so it doesn't change on every re-render
   taskId?: string; // the task this session was for (lets the pop-up offer "Mark task done")
 }
 
@@ -95,6 +97,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const finishedId = useRef<number | null>(null); // stops a session from being rewarded twice
   const lastTickSec = useRef<number | null>(null);
   const reminderId = useRef<string | null>(null); // strict-mode "come back!" note
+  const reminderToken = useRef<object | null>(null); // which absence the pending reminder belongs to
   const notifRef = useRef<State['notif']>(null);
   const notifChain = useRef<Promise<void>>(Promise.resolve());
 
@@ -144,7 +147,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
       const item = success ? rollGift(minutes) : rollTrash();
       act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes, at });
-      setReward({ success, item, caps, minutes, reason, taskId: a.taskId });
+      setReward({ success, item, caps, minutes, reason, quote: pickLine(success ? SUCCESS_LINES : FAIL_LINES), taskId: a.taskId });
       if (!success) playSfx('session_fail');
       else if (!a.timeUp) playSfx('session_complete'); // (time-up already played it)
       Haptics.notificationAsync(
@@ -216,15 +219,28 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     }
     if (a.kind === 'break') {
       if (a.pausedAt === null && t >= a.endsAt) act({ type: 'CANCEL_BREAK' });
+      else if (a.leftAt != null) act({ type: 'LEFT_APP', at: null });
       return;
     }
     if (a.pausedAt !== null) {
+      if (a.leftAt != null) act({ type: 'LEFT_APP', at: null });
       // Leaving while paused is allowed, but the pause clock kept running
       if (t - a.pausedAt >= maxPauseMs) finishFocus(false, PAUSE_RAN_OUT);
       return;
     }
-    if (a.timeUp) return;
-    if (state.settings.strict) finishFocus(false, 'You closed the app, so he got kicked off the bench.');
+    const left = a.leftAt ?? null;
+    if (left !== null) act({ type: 'LEFT_APP', at: null }); // they're back now
+    if (a.timeUp || !state.settings.strict) return;
+    // Strict: same rules as coming back from the background, using the saved time they left.
+    if (left === null) {
+      // Old save without the "left at" time: we can't know, so the old rule applies.
+      finishFocus(false, 'You closed the app, so he got kicked off the bench.');
+      return;
+    }
+    if (a.keepGoing) return finishFocus(true, undefined, left); // overtime: closed time doesn't count
+    if (t - left <= GRACE_MS) return; // back in time
+    if (a.mode === 'countdown' && left + GRACE_MS >= a.endsAt) return; // it ended first: "Collect" (time-up runs next)
+    finishFocus(false, 'You closed the app, so he got kicked off the bench.', left);
   }, [state.loaded, state.active, state.notif, state.settings.strict, maxPauseMs, finishFocus, act]);
 
   // Time-based events: time up, count-up limit, break over, pause ran out
@@ -286,11 +302,19 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (st === 'background' || st === 'inactive') {
         if (leftAt.current !== null) return;
         leftAt.current = Date.now();
+        act({ type: 'LEFT_APP', at: leftAt.current }); // saved, in case Android kills the app
         // Strict mode: send a quick "he's waiting, come back!" reminder
         if (a?.kind === 'focus' && s.settings.strict && s.settings.notifications && a.pausedAt === null && !a.timeUp && reminderId.current === null) {
+          const token = {};
+          reminderToken.current = token;
           reminderId.current = 'pending';
           scheduleAt(Date.now() + 1000, `${activeName(s)} is waiting!`, 'Come back within 10 seconds, or a park ranger takes his bench.').then((id) => {
-            reminderId.current = id;
+            if (reminderToken.current === token) {
+              reminderId.current = id;
+              return;
+            }
+            // The user came back before scheduling finished: cancel it, keep no stale id
+            if (id) cancel(id);
           });
         }
       } else if (st === 'active') {
@@ -298,6 +322,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         leftAt.current = null;
         if (reminderId.current && reminderId.current !== 'pending') cancel(reminderId.current);
         reminderId.current = null;
+        reminderToken.current = null;
+        if (left !== null) act({ type: 'LEFT_APP', at: null });
         const t = Date.now();
         setNow(t);
         if (!left || !a || a.kind !== 'focus' || !s.settings.strict || t - left <= GRACE_MS) return;
@@ -309,7 +335,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => sub.remove();
-  }, [finishFocus]);
+  }, [finishFocus, act]);
 
   // Auto-start break: if the success pop-up is left open, start the break after 10 s
   useEffect(() => {

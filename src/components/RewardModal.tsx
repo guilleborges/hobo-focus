@@ -4,7 +4,6 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { playSfx } from '../sound/sfx';
 import { RARITY_COLORS } from '../data/catalog';
-import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { useTimer } from '../state/timer';
@@ -14,7 +13,7 @@ export default function RewardModal() {
   const { reward, dismissReward, takeBreak, nextBreakMin } = useTimer();
   const { state, dispatch } = useStore();
   if (!reward) return null;
-  const { item, success, caps, minutes, reason } = reward;
+  const { item, success, caps, minutes, reason, quote } = reward;
   // The task this session was for (if it still exists)
   const task = reward.taskId ? state.tasks.find((t) => t.id === reward.taskId) : undefined;
   const markDone = () => {
@@ -30,7 +29,7 @@ export default function RewardModal() {
           <Text style={styles.header}>{success ? `${minutes} minutes done!` : 'Session failed'}</Text>
           {!!reason && <Text style={styles.reason}>{reason}</Text>}
           <Text style={styles.quote}>
-            {activeName(state)}: "{pickLine(success ? SUCCESS_LINES : FAIL_LINES)}"
+            {activeName(state)}: "{quote}"
           </Text>
           <Text style={styles.emoji}>{item.emoji}</Text>
           <Text style={styles.name}>{item.name}</Text>

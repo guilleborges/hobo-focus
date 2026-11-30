@@ -12,7 +12,7 @@ import { SEASONAL_DECOR, isAvailable } from '../data/seasonal';
 import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName } from '../state/buddy';
 import { canBuyNow, daysLeftInSeason, isSeasonal, limitedLabel } from '../state/decor';
-import { useStore } from '../state/store';
+import { StoreAction, reducer, useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
@@ -22,6 +22,8 @@ export default function ShopScreen() {
   const [slot, setSlot] = useState<Slot>('shelter');
   const [opened, setOpened] = useState<{ box: MysteryBox; result: MysteryResult } | null>(null);
   const busy = useRef(false); // stops a double tap from buying two boxes
+  const latest = useRef(state); // newest state, for checks inside pop-up buttons
+  latest.current = state;
   const now = Date.now();
   const today = new Date(now);
 
@@ -71,8 +73,16 @@ export default function ShopScreen() {
         {
           text: 'Open it',
           onPress: () => {
-            const result = rollMystery(box, state.owned);
-            dispatch({ type: 'OPEN_MYSTERY', boxId: box.id, result, at: Date.now() });
+            const now = latest.current;
+            const result = rollMystery(box, now.owned);
+            const action: StoreAction = { type: 'OPEN_MYSTERY', boxId: box.id, result, at: Date.now() };
+            // The store refuses some purchases (not enough caps, decor already owned).
+            // Same check here, so the reveal only shows when the box was really bought.
+            if (reducer(now, action) === now) {
+              busy.current = false;
+              return;
+            }
+            dispatch(action);
             playSfx('mystery_box_open');
             setOpened({ box, result });
           },

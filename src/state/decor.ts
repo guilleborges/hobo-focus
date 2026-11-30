@@ -29,8 +29,8 @@ export function limitedLabel(d: SeasonalDecor): string {
 export function daysLeftInSeason(d: SeasonalDecor, at: number): number {
   const now = new Date(at);
   const end = new Date(now.getFullYear(), now.getMonth(), 1);
-  // Walk forward while the next month is still in season
-  while (d.months.includes(end.getMonth() + 1)) end.setMonth(end.getMonth() + 1);
+  // Walk forward while the next month is still in season (at most a year: some items may be in season all year)
+  for (let i = 0; i < 12 && d.months.includes(end.getMonth() + 1); i++) end.setMonth(end.getMonth() + 1);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.max(1, Math.round((end.getTime() - today.getTime()) / 86_400_000));
 }
