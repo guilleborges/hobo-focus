@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import GoalCard from '../components/GoalCard';
 import HoboScene from '../components/HoboScene';
 import WorkingOnPicker from '../components/WorkingOnPicker';
-import { BREAK_LINES, FOCUS_LINES, IDLE_LINES, pickLine } from '../data/quotes';
+import { BREAK_LINES, FOCUS_LINES, pickLine } from '../data/quotes';
+import { activeBuddy, activeName, idleLines } from '../state/buddy';
+import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { useTimer } from '../state/timer';
@@ -31,13 +35,17 @@ export default function FocusScreen() {
   const onBreak = active?.kind === 'break';
   const paused = active?.pausedAt != null;
   const countingUp = active ? active.mode === 'countup' : state.settings.timerMode === 'countup';
-  const [speech, setSpeech] = useState(pickLine(IDLE_LINES));
+  const buddy = activeBuddy(state);
+  const name = activeName(state);
+  const idle = useMemo(() => idleLines(buddy), [buddy]);
+  const [speech, setSpeech] = useState(() => pickLine(idle));
+  const toClaim = claimableCount(state.quests);
 
   useEffect(() => {
     if (focusing) setSpeech(pickLine(FOCUS_LINES));
     else if (onBreak) setSpeech(pickLine(BREAK_LINES));
-    else setSpeech(pickLine(IDLE_LINES));
-  }, [focusing, onBreak]);
+    else setSpeech(pickLine(idle));
+  }, [focusing, onBreak, idle]);
 
   // Android back button can't sneak you off the bench while focusing
   useEffect(() => {
@@ -54,7 +62,7 @@ export default function FocusScreen() {
   const setMode = (timerMode: 'countdown' | 'countup') => dispatch({ type: 'SETTINGS', settings: { timerMode } });
 
   const confirmGiveUp = () =>
-    Alert.alert('Give up?', `${state.hoboName} will be very disappointed. And you'll get trash.`, [
+    Alert.alert('Give up?', `${name} will be very disappointed. And you'll get trash.`, [
       { text: 'Keep going', style: 'cancel' },
       { text: 'Give up', style: 'destructive', onPress: t.stop },
     ]);
@@ -74,11 +82,12 @@ export default function FocusScreen() {
       <HoboScene
         sleeping={focusing && !paused && !active?.timeUp}
         equipped={state.equipped}
+        look={buddy.look}
         speech={speech}
-        onPressHobo={() => setSpeech(pickLine(focusing ? FOCUS_LINES : IDLE_LINES))}
+        onPressHobo={() => setSpeech(pickLine(focusing ? FOCUS_LINES : idle))}
       />
 
-      <Text style={styles.name}>{state.hoboName}</Text>
+      <Text style={styles.name}>{name}</Text>
       <Text style={styles.status}>{status}</Text>
 
       <Text style={[styles.timer, onBreak && { color: C.green }, paused && { opacity: 0.5 }]}>{clock}</Text>
@@ -128,6 +137,17 @@ export default function FocusScreen() {
               <Text style={styles.secondaryText}>Take a {t.nextBreakMin}-min break</Text>
             </Pressable>
           )}
+
+          {/* Quests and the monthly goal (hidden while focusing, so you can't wander off) */}
+          <Pressable style={styles.questChip} onPress={tap(() => router.push('/quests'))} accessibilityLabel="Today's Business Plan">
+            <Text style={styles.questText}>📜 Today's Business Plan</Text>
+            {toClaim > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{toClaim} to claim</Text>
+              </View>
+            )}
+          </Pressable>
+          <GoalCard compact />
 
           {state.settings.strict && (
             <Text style={styles.hint}>Strict mode: if you leave the app for more than 10 seconds, he gets kicked off the bench.</Text>
@@ -199,5 +219,9 @@ const styles = StyleSheet.create({
   secondary: { marginTop: 14, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, borderWidth: 2, borderColor: C.line },
   primaryOutline: { borderColor: C.accent },
   secondaryText: { color: C.inkSoft, fontWeight: '700', fontSize: 15 },
+  questChip: { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  questText: { fontWeight: '800', color: C.ink },
+  badge: { backgroundColor: C.accent, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  badgeText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   hint: { marginTop: 16, fontSize: 12, color: C.inkSoft, textAlign: 'center', paddingHorizontal: 20 },
 });

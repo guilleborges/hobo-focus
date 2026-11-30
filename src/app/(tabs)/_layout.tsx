@@ -4,16 +4,17 @@ import { Tabs } from 'expo-router/tabs';
 import React from 'react';
 import { Alert, Platform, Text, ToastAndroid } from 'react-native';
 import { playSfx } from '../../sound/sfx';
+import { activeName } from '../../state/buddy';
 import { useStore } from '../../state/store';
 import { C } from '../../theme';
 
-const LOCKED = 'Sir Reginald is in a meeting. With the bench.';
 
 const icon = (emoji: string) => () => <Text style={{ fontSize: 22 }}>{emoji}</Text>;
 
 export default function TabsLayout() {
   const { state } = useStore();
   const focusing = state.active?.kind === 'focus';
+  const LOCKED = `${activeName(state)} is in a meeting. With the bench.`;
 
   return (
     <Tabs

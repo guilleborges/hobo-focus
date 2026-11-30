@@ -9,6 +9,7 @@ import { Alert, AppState } from 'react-native';
 import { Gift, rollGift, rollTrash } from '../data/catalog';
 import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
 import { playSfx } from '../sound/sfx';
+import { activeName } from './buddy';
 import { askPermission, cancel, cancelAll, hasPermission, scheduleAt } from './notify';
 import { ActiveTimer, State, reducer, useStore } from './store';
 
@@ -62,7 +63,7 @@ const Ctx = createContext<TimerApi | null>(null);
 function wantedNotif(s: State) {
   const a = s.active;
   if (!s.settings.notifications || !a || a.pausedAt !== null || a.timeUp || a.mode !== 'countdown') return null;
-  const name = s.hoboName;
+  const name = activeName(s);
   const key = `${a.kind}-${a.startedAt}-${a.endsAt}`;
   if (a.kind === 'break') return { key, date: a.endsAt, title: "Break's over.", body: 'The bench misses you.' };
   if (s.settings.strict)
@@ -142,7 +143,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       }
 
       const item = success ? rollGift(minutes) : rollTrash();
-      act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes });
+      act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes, at });
       setReward({ success, item, caps, minutes, reason, taskId: a.taskId });
       if (!success) playSfx('session_fail');
       else if (!a.timeUp) playSfx('session_complete'); // (time-up already played it)
@@ -275,7 +276,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'SET_NOTIF', notif: notifRef.current });
       })
       .catch(() => {});
-  }, [state.loaded, state.active, state.settings.notifications, state.settings.strict, state.hoboName, permTick, dispatch]);
+  }, [state.loaded, state.active, state.settings.notifications, state.settings.strict, state.hoboName, state.activeBuddy, permTick, dispatch]);
 
   // Strict mode: leaving the app counts as giving up (after a short grace period)
   useEffect(() => {
@@ -288,7 +289,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         // Strict mode: send a quick "he's waiting, come back!" reminder
         if (a?.kind === 'focus' && s.settings.strict && s.settings.notifications && a.pausedAt === null && !a.timeUp && reminderId.current === null) {
           reminderId.current = 'pending';
-          scheduleAt(Date.now() + 1000, `${s.hoboName} is waiting!`, 'Come back within 10 seconds, or a park ranger takes his bench.').then((id) => {
+          scheduleAt(Date.now() + 1000, `${activeName(s)} is waiting!`, 'Come back within 10 seconds, or a park ranger takes his bench.').then((id) => {
             reminderId.current = id;
           });
         }
@@ -329,7 +330,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     act({ type: 'NOTIF_ASKED' });
     Alert.alert(
       'A note from the bench',
-      `When your timer ends, ${s.hoboName} would like to send you a little note. He only writes when it matters. He's a busy man.`,
+      `When your timer ends, ${activeName(s)} would like to send you a little note. He only writes when it matters. He's a busy man.`,
       [
         { text: 'Not now', style: 'cancel', onPress: beginFocus },
         {

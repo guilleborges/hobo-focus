@@ -1,10 +1,17 @@
 // Buy stuff for the hobo's spot and choose what he uses.
+// Also: mystery boxes, seasonal ("Limited") decor, and the way to the Buddies screen.
 
-import React, { useState } from 'react';
+import { router } from 'expo-router';
+import React, { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
-import { DECOR, SLOT_LABELS, Slot } from '../data/catalog';
+import MysteryModal from '../components/MysteryModal';
+import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
+import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
+import { SEASONAL_DECOR, isAvailable } from '../data/seasonal';
 import { playSfx } from '../sound/sfx';
+import { activeBuddy, activeName } from '../state/buddy';
+import { canBuyNow, daysLeftInSeason, isSeasonal, limitedLabel } from '../state/decor';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -13,31 +20,98 @@ const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 export default function ShopScreen() {
   const { state, dispatch } = useStore();
   const [slot, setSlot] = useState<Slot>('shelter');
-  const items = DECOR.filter((d) => d.slot === slot);
+  const [opened, setOpened] = useState<{ box: MysteryBox; result: MysteryResult } | null>(null);
+  const busy = useRef(false); // stops a double tap from buying two boxes
+  const now = Date.now();
+  const today = new Date(now);
 
-  const buy = (id: string, name: string, price: number) => {
-    if (state.caps < price) {
-      Alert.alert('Not enough bottle caps', `You need ${price - state.caps} more. Get focusing!`);
+  // Seasonal items show up while in season, and forever once owned
+  const seasonal = SEASONAL_DECOR.filter((d) => d.slot === slot && (isAvailable(d, today) || state.owned.includes(d.id)));
+  const items: Decor[] = [...seasonal, ...DECOR.filter((d) => d.slot === slot)];
+  const inSeason = SEASONAL_DECOR.some((d) => isAvailable(d, today));
+
+  const buy = (d: Decor) => {
+    if (!canBuyNow(d, Date.now())) {
+      Alert.alert('Sold out for the season', "This one comes back next year. He's already on the waiting list.");
       return;
     }
-    Alert.alert(`Buy ${name}?`, `It costs ${price} bottle caps.`, [
+    if (state.caps < d.price) {
+      Alert.alert('Not enough bottle caps', `You need ${d.price - state.caps} more. Get focusing!`);
+      return;
+    }
+    Alert.alert(`Buy ${d.name}?`, `It costs ${d.price} bottle caps.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Buy',
         onPress: () => {
-          dispatch({ type: 'BUY', decorId: id });
+          // Checked again at purchase time (the month may have changed while the screen was open)
+          if (!canBuyNow(d, Date.now())) {
+            Alert.alert('Sold out for the season', 'This one comes back next year.');
+            return;
+          }
+          dispatch({ type: 'BUY', decorId: d.id, at: Date.now() });
           playSfx('item_bought');
         },
       },
     ]);
   };
 
+  const openBox = (box: MysteryBox) => {
+    if (busy.current) return;
+    if (state.caps < box.price) {
+      Alert.alert('Not enough bottle caps', `You need ${box.price - state.caps} more for the ${box.name}.`);
+      return;
+    }
+    busy.current = true;
+    Alert.alert(
+      `Open a ${box.name}?`,
+      `It costs ${box.price} bottle caps. No refunds. Well, sometimes refunds.`,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => (busy.current = false) },
+        {
+          text: 'Open it',
+          onPress: () => {
+            const result = rollMystery(box, state.owned);
+            dispatch({ type: 'OPEN_MYSTERY', boxId: box.id, result, at: Date.now() });
+            playSfx('mystery_box_open');
+            setOpened({ box, result });
+          },
+        },
+      ],
+      { cancelable: true, onDismiss: () => (busy.current = false) },
+    );
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>The Spot</Text>
-      <Text style={styles.sub}>Decorate {state.hoboName}'s corner of the park.</Text>
+      <View style={styles.headRow}>
+        <Text style={styles.title}>The Spot</Text>
+        <Pressable style={styles.buddies} onPress={() => router.push('/buddies')} accessibilityLabel="Hobo buddies">
+          <Text style={styles.buddiesText}>🤝 Buddies</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.sub}>Decorate {activeName(state)}'s corner of the park.</Text>
 
-      <HoboScene sleeping={false} equipped={state.equipped} height={220} />
+      <HoboScene sleeping={false} equipped={state.equipped} look={activeBuddy(state).look} height={220} />
+
+      {/* Mystery boxes */}
+      <Text style={styles.h2}>Mystery Boxes</Text>
+      <View style={styles.boxRow}>
+        {MYSTERY_BOXES.map((box) => (
+          <Pressable
+            key={box.id}
+            style={({ pressed }) => [styles.box, pressed && { opacity: 0.8 }, state.caps < box.price && { opacity: 0.5 }]}
+            onPress={() => openBox(box)}
+          >
+            <Text style={styles.boxEmoji}>{box.emoji}</Text>
+            <Text style={styles.name}>{box.name}</Text>
+            <Text style={styles.boxBlurb}>{box.blurb}</Text>
+            <Text style={styles.boxPrice}>{box.price} 🧢</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {inSeason && <Text style={styles.season}>🎁 Holiday Collection, now in stores (the store is a bench).</Text>}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {SLOTS.map((s) => (
@@ -50,15 +124,22 @@ export default function ShopScreen() {
       {items.map((d) => {
         const owned = state.owned.includes(d.id);
         const equipped = state.equipped[d.slot] === d.id;
+        const limited = isSeasonal(d);
         return (
-          <View key={d.id} style={styles.card}>
+          <View key={d.id} style={[styles.card, limited && styles.cardLimited]}>
             <Text style={styles.emoji}>{d.emoji}</Text>
             <View style={{ flex: 1 }}>
+              {limited && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{limitedLabel(d)}</Text>
+                </View>
+              )}
               <Text style={styles.name}>{d.name}</Text>
               <Text style={styles.blurb}>{d.blurb}</Text>
+              {limited && !owned && <Text style={styles.leaves}>Leaves in {daysLeftInSeason(d, now)} days</Text>}
             </View>
             {!owned ? (
-              <Pressable style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]} onPress={() => buy(d.id, d.name, d.price)}>
+              <Pressable style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]} onPress={() => buy(d)}>
                 <Text style={styles.btnText}>{d.price} 🧢</Text>
               </Pressable>
             ) : equipped ? (
@@ -76,19 +157,44 @@ export default function ShopScreen() {
           </View>
         );
       })}
+
+      {opened && (
+        <MysteryModal
+          box={opened.box}
+          result={opened.result}
+          onClose={() => {
+            setOpened(null);
+            busy.current = false;
+          }}
+        />
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
+  buddies: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  buddiesText: { fontWeight: '800', color: C.ink },
   sub: { color: C.inkSoft, marginBottom: 12 },
+  h2: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 18, marginBottom: 8 },
+  boxRow: { flexDirection: 'row', gap: 10 },
+  box: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, alignItems: 'center', ...shadow },
+  boxEmoji: { fontSize: 40 },
+  boxBlurb: { fontSize: 12, color: C.inkSoft, textAlign: 'center', marginTop: 2 },
+  boxPrice: { marginTop: 8, fontWeight: '800', color: C.accentDark },
+  season: { marginTop: 16, color: C.accentDark, fontWeight: '700', textAlign: 'center' },
   tabs: { gap: 8, paddingVertical: 14 },
   tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   tabOn: { backgroundColor: C.ink, borderColor: C.ink },
   tabText: { fontWeight: '700', color: C.ink },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
+  cardLimited: { borderWidth: 2, borderColor: C.cap },
+  badge: { alignSelf: 'flex-start', backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginBottom: 4 },
+  badgeText: { color: '#fff', fontWeight: '800', fontSize: 11 },
+  leaves: { fontSize: 12, color: C.accentDark, fontWeight: '700', marginTop: 4 },
   emoji: { fontSize: 40 },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },

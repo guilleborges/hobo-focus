@@ -1,0 +1,63 @@
+// Pop-up for newly earned achievements ("Honorary Titles").
+// One title: shows it big. Several at once (e.g. right after an update): one summary.
+// The caps are paid when the player taps Collect.
+
+import React from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ACHIEVEMENTS, Achievement } from '../data/achievements';
+import { useStore } from '../state/store';
+import { C } from '../theme';
+
+export default function AchievementModal() {
+  const { state, dispatch } = useStore();
+  const list = [...new Set(state.achievementInbox)]
+    .map((id) => ACHIEVEMENTS.find((a) => a.id === id))
+    .filter((a): a is Achievement => !!a);
+  if (list.length === 0) return null;
+  const total = list.reduce((sum, a) => sum + a.reward, 0);
+  const collect = () => dispatch({ type: 'COLLECT_ACHIEVEMENTS' });
+  const one = list.length === 1 ? list[0] : null;
+
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={collect}>
+      <View style={styles.backdrop}>
+        <View style={styles.card}>
+          <Text style={styles.kicker}>New Honorary Title{one ? '' : 's'}!</Text>
+          {one ? (
+            <>
+              <Text style={styles.emoji}>{one.emoji}</Text>
+              <Text style={styles.title}>{one.title}</Text>
+              <Text style={styles.desc}>{one.description}</Text>
+            </>
+          ) : (
+            <View style={styles.list}>
+              {list.map((a) => (
+                <Text key={a.id} style={styles.row}>
+                  {a.emoji} {a.title}
+                </Text>
+              ))}
+            </View>
+          )}
+          <Text style={styles.caps}>+{total} 🧢 bottle caps</Text>
+          <Pressable style={styles.btn} onPress={collect}>
+            <Text style={styles.btnText}>Collect</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
+  kicker: { fontSize: 13, fontWeight: '800', color: C.accentDark, letterSpacing: 1, textTransform: 'uppercase' },
+  emoji: { fontSize: 72, marginTop: 10 },
+  title: { fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center' },
+  desc: { color: C.inkSoft, textAlign: 'center', marginTop: 4 },
+  list: { marginTop: 12, alignSelf: 'stretch', gap: 6 },
+  row: { fontSize: 16, fontWeight: '700', color: C.ink },
+  caps: { marginTop: 14, fontWeight: '800', color: C.cap, fontSize: 16 },
+  btn: { marginTop: 18, width: '100%', backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
+  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+});

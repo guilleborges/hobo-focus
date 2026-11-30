@@ -6,17 +6,28 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AchievementModal from '../components/AchievementModal';
+import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { onNotificationTap, setupNotifications } from '../state/notify';
 import { StoreProvider, useStore } from '../state/store';
-import { TimerProvider } from '../state/timer';
+import { TimerProvider, useTimer } from '../state/timer';
+import { useComeBack } from '../state/useComeBack';
 import { C } from '../theme';
 
 setupNotifications();
 
 function Shell() {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  const { reward } = useTimer();
   const insets = useSafeAreaInsets();
+  useComeBack(); // new quests each day, weekly letter, achievement checks, sounds
+
+  // One pop-up at a time: reward first, then achievements, then the weekly letter.
+  // Nothing pops up in the middle of a focus session.
+  const calm = state.loaded && !reward && state.active?.kind !== 'focus';
+  const showAchievements = calm && state.achievementInbox.length > 0;
+  const letter = calm && !showAchievements ? (state.letters.find((l) => l.id === state.letterPopup) ?? null) : null;
 
   // Tapping a "time's up" notification opens the Bench
   useEffect(() => onNotificationTap(() => router.navigate('/')), []);
@@ -33,6 +44,8 @@ function Shell() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
 
       <RewardModal />
+      {showAchievements && <AchievementModal />}
+      <LetterModal letter={letter} onClose={() => letter && dispatch({ type: 'READ_LETTER', id: letter.id })} />
 
       {/* Cover everything until the saved data has loaded */}
       {!state.loaded && (

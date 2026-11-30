@@ -81,11 +81,11 @@ Torn-edge cardboard rectangle (`letter` color, visible corrugation lines at 8% o
 **Shared rules for all characters:** chibi-ish proportions (head ~1/3 of height), seated on the bench by default, same outline weight and light direction as items, big readable silhouette at 120dp tall. Each one has a unique hat/hair shape so they read at thumbnail size.
 
 ### Sir Reginald (default, `reginald`)
-- **Silhouette:** round body, tall slightly dented top hat (tilted), big fluffy grey beard, little round nose. Reads as "pear with a chimney".
-- **Outfit:** long brown overcoat `#6B4F3A` with one green elbow patch `#8FA05E`, mismatched buttons, red scarf, fingerless gloves, boots. Hat `#3A3A3A` with a pigeon feather. Skin `#E8B98F`, beard `#9A9A9A`.
+- **Silhouette:** round body, slouchy red knit beanie with a cream pom-pom, big fluffy grey beard, little round nose. Reads as "pear with a cherry on top".
+- **Outfit:** long brown overcoat `#6B5440` with one green elbow patch `#8FA05E`, mismatched buttons, red scarf, fingerless gloves, boots. Beanie `#C44536` with a `#F1E4C8` pom-pom and a pigeon feather tucked in the fold. Skin `#E9B98F`, beard `#9A9184`.
 - **Signature prop:** monocle on a string (a bottle-cap rim). Second prop: tiny caviar tin he hides.
 - **Expressions:** smug half-lidded, fake-offended (one eyebrow up), delighted (eyes closed, rosy cheeks), plotting (finger-steeple), asleep (mouth open, tiny drool-free smile).
-- Note: the placeholder art shows a red beanie; real art uses the top hat from `buddies.ts`.
+- **Decision (owner):** Sir Reginald keeps the **red beanie** he wears in the app today (`hatStyle: 'beanie'` in `src/data/buddies.ts`). No top hat for him; Duchess Fifi owns the only top hat in the club.
 
 ### Little Tony (`tony`)
 Small and square, red baseball cap `#C0392B` worn forward, navy suit jacket `#2C3E50` too big at the sleeves, oversized tie, no beard, skin `#C68642`. Prop: a clipboard / "business card" (a cereal box flap). Expressions: hustling grin, finger-guns, frantic pitch, sulky pout.
@@ -136,28 +136,28 @@ ids: `reginald`, `tony`, `doug`, `gus`, `marmalade`, `fifi`. poses: `idle`, `sle
 ### Gifts and trash (`assets/items/`, all 384x384, transparent)
 | Rarity | Files |
 |---|---|
-| Common | `half_sandwich.png`, `lucky_sock.png`, `pizza_crust.png`, `rubber_duck.png`, `lottery_ticket_1987.png`, `broken_umbrella.png` |
-| Rare | `single_airpod.png` (generic white earbud, no logo), `mysterious_key.png`, `lost_earring.png`, `bowling_trophy.png` |
-| Legendary | `rolecks_watch.png`, `golden_pigeon_feather.png` |
-| Trash | `banana_peel.png`, `soggy_newspaper.png`, `angry_rat.png`, `chewed_gum.png` |
-Tip: name files after the id if that's easier for the code (`sandwich.png`); just pick one rule and keep it.
+| Common | `sandwich.png`, `sock.png`, `pizza.png`, `duck.png`, `ticket.png`, `umbrella.png` |
+| Rare | `airpod.png` (generic white earbud, no logo), `key.png`, `ring.png`, `trophy.png` |
+| Legendary | `rolex.png` (spelled ROLECKS on the dial), `feather.png` |
+| Trash | `peel.png`, `wetpaper.png`, `rat.png`, `gum.png` |
+**Naming rule (decided):** every asset file is named by its **data id** from `src/data/` (e.g. `assets/items/sandwich.png` for id `sandwich`). This lets the code find art with no lookup table.
 
 ### Decor (`assets/decor/`, transparent)
 | Slot (scene size) | Files | @3x px |
 |---|---|---|
-| Shelter (behind bench, left) | `cardboard_box.png`, `leaky_tent.png`, `cardboard_mansion.png`, `s_gift_box_mansion.png`, `s_haunted_castle.png` | 540x540 |
-| Seat (center) | `park_bench.png`, `shopping_cart.png`, `curbside_armchair.png`, `s_flamingo_throne.png` | 600x360 |
-| Light (right) | `candle_in_can.png`, `fire_barrel.png`, `string_lights.png`, `s_barrel_chestnuts.png`, `s_jack_o_lantern.png` | 240x300 |
-| Floor (under bench) | `yesterdays_news.png`, `welcome_mat.png`, `persian_rug.png` | 540x180 |
-| Extra (right, raised) | `kevin_pigeon.png`, `potted_plant.png`, `crackly_radio.png`, `mona_lisa_pizza_box.png`, `s_tinsel_scarf.png`, `s_snowman_butler.png`, `s_fake_fur_coat.png`, `s_beach_parasol.png` | 300x300 |
-| Shop thumbnail (every decor) | `assets/decor/thumbs/<same_name>.png` | 384x384 |
-`s_` prefix = seasonal. Note: Tinsel Scarf and Fake Fur Coat are "extra" decor; draw them on a little coat stand so they make sense in the scene.
+| Shelter (behind bench, left) | `box.png`, `tent.png`, `mansion.png`, `s_giftmansion.png`, `s_castle.png` | 540x540 |
+| Seat (center) | `bench.png`, `cart.png`, `armchair.png`, `s_flamingo.png` | 600x360 |
+| Light (right) | `candle.png`, `barrel.png`, `lights.png`, `s_chestnuts.png`, `s_pumpkin.png` | 240x300 |
+| Floor (under bench) | `newspaper.png`, `rug.png`, `persian.png` | 540x180 |
+| Extra (right, raised) | `pigeon.png`, `plant.png`, `radio.png`, `painting.png`, `s_tinsel.png`, `s_snowman.png`, `s_furcoat.png`, `s_parasol.png` | 300x300 |
+| Shop thumbnail (every decor) | `assets/decor/thumbs/<id>.png` | 384x384 |
+Same rule: file name = data id. `s_` prefix = seasonal (it is part of the id). Note: Tinsel Scarf and Fake Fur Coat are "extra" decor; draw them on a little coat stand so they make sense in the scene.
 
 ### Mystery boxes (`assets/boxes/`, transparent)
 | Asset | Filename | @3x px |
 |---|---|---|
-| Dumpster Surprise closed / open | `dumpster_surprise.png`, `dumpster_surprise_open.png` (cartoon mini-bin with a bow, clean) | 384x384 |
-| Fancy Hamper closed / open | `fancy_hamper.png`, `fancy_hamper_open.png` (wicker, silk ribbon) | 384x384 |
+| Dumpster Surprise closed / open | `dumpster.png`, `dumpster_open.png` (cartoon mini-bin with a bow, clean) | 384x384 |
+| Fancy Hamper closed / open | `hamper.png`, `hamper_open.png` (wicker, silk ribbon) | 384x384 |
 
 ### Scene layers (`assets/scene/`, stacked back to front)
 | Layer | Filename | @3x px | Transp. |
@@ -185,7 +185,7 @@ Scene is ~430x320dp; keep the important stuff in the middle 360dp (phones crop t
 | Play Store icon | `store/play_icon_512.png` | 512x512 | no |
 | Play feature graphic | `store/feature_graphic.png` | 1024x500 | no (JPG/PNG, no alpha) |
 | Favicon (web only) | `assets/favicon.png` | 48x48 | yes |
-App icon idea: Sir Reginald's head with top hat + monocle, asleep, a tiny tomato-timer "Z" bubble. No text.
+App icon idea: Sir Reginald's head with red beanie + monocle, asleep, a tiny tomato-timer "Z" bubble. No text.
 
 ---
 
@@ -201,7 +201,7 @@ App icon idea: Sir Reginald's head with top hat + monocle, asleep, a tiny tomato
 - **Light direction:** always from the **top-left**. One shadow tone (multiply ~20% with `ink`) on the bottom-right of shapes. Small ground shadow ellipse under objects that sit on the ground (separate from item thumbnails).
 - **Outline:** `ink` `#3B2F25`, ~6px at @3x (2dp) for objects, ~9px for characters, slightly uneven (hand-inked). Inner details 3px. No pure black anywhere.
 - **Texture:** light paper grain, max 10% opacity, same texture file on everything.
-- **Naming:** lowercase snake_case, no spaces/accents, English. Never rename a file after code uses it without telling expo-react-native-expert.
+- **Naming:** file name = the item's data id (see section 4); otherwise lowercase snake_case, no spaces/accents, English. Never rename a file after code uses it without telling expo-react-native-expert.
 
 ---
 
@@ -227,7 +227,7 @@ background, cropped edges.
 ```
 
 For characters, replace SUBJECT with the character sheet text, e.g.:
-`SUBJECT: Sir Reginald, a chubby cheerful old gentleman with a tall dented top hat with a pigeon feather, big fluffy grey beard, round red nose, monocle, long brown overcoat with a green elbow patch, red scarf, sitting upright on a wooden park bench, pose: sleeping peacefully, head tilted, hat over one eye, tiny smile.`
+`SUBJECT: Sir Reginald, a chubby cheerful old gentleman with a slouchy red knit beanie with a cream pom-pom and a pigeon feather, big fluffy grey beard, round red nose, monocle, long brown overcoat with a green elbow patch, red scarf, sitting upright on a wooden park bench, pose: sleeping peacefully, head tilted, hat over one eye, tiny smile.`
 Then add: `character design sheet consistency, same proportions as reference image`.
 
 **Checklist before accepting an image:** outline color brown, light top-left, no text/logos, fits the canvas size, background removed (use remove.bg or Photoshop if needed), passes the humor rule.

@@ -3,7 +3,12 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Slot, findDecor } from '../data/catalog';
+import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
+import { Slot } from '../data/catalog';
+import { findAnyDecor } from '../state/decor';
+
+// Sir Reginald's look, used when no buddy is passed in.
+const DEFAULT_LOOK = findBuddy(DEFAULT_BUDDY_ID)!.look;
 
 interface Props {
   sleeping: boolean;
@@ -11,6 +16,7 @@ interface Props {
   speech?: string;
   onPressHobo?: () => void;
   height?: number;
+  look?: BuddyLook; // the active buddy's hat, colors and beard
 }
 
 function skyColors(hour: number) {
@@ -19,7 +25,42 @@ function skyColors(hour: number) {
   return { sky: '#2E3557', far: '#1F2440' };
 }
 
-export default function HoboScene({ sleeping, equipped, speech, onPressHobo, height = 300 }: Props) {
+/** The hat (or hair) on top of the head, drawn from the buddy's look. */
+function Hat({ look }: { look: BuddyLook }) {
+  const color = look.hatColor;
+  switch (look.hatStyle) {
+    case 'beanie':
+      return (
+        <View style={[styles.beanie, { backgroundColor: color }]}>
+          <View style={styles.pompom} />
+        </View>
+      );
+    case 'tophat':
+      return (
+        <View style={styles.hatWrap}>
+          <View style={[styles.topCrown, { backgroundColor: color }]}>
+            <View style={styles.topBand} />
+          </View>
+          <View style={[styles.topBrim, { backgroundColor: color }]} />
+        </View>
+      );
+    case 'cap':
+      return (
+        <View style={styles.hatWrap}>
+          <View style={[styles.capDome, { backgroundColor: color }]} />
+          <View style={[styles.capVisor, { backgroundColor: color }]} />
+        </View>
+      );
+    case 'none':
+    default: {
+      // No hat: a fluffy hair puff (same color as the beard, or brown)
+      const hair = look.beardColor !== 'transparent' ? look.beardColor : '#5A4632';
+      return <View style={[styles.hair, { backgroundColor: hair }]} />;
+    }
+  }
+}
+
+export default function HoboScene({ sleeping, equipped, speech, onPressHobo, height = 300, look = DEFAULT_LOOK }: Props) {
   const breathe = useRef(new Animated.Value(0)).current;
   const zzz = useRef(new Animated.Value(0)).current;
 
@@ -44,7 +85,8 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
 
   const { sky, far } = skyColors(new Date().getHours());
   const night = sky === '#2E3557';
-  const emoji = (slot: Slot) => (equipped[slot] ? findDecor(equipped[slot]!)?.emoji : undefined);
+  const emoji = (slot: Slot) => (equipped[slot] ? findAnyDecor(equipped[slot]!)?.emoji : undefined);
+  const hasBeard = look.beardColor !== 'transparent';
   const seat = equipped.seat ?? 'bench';
 
   const bodyScale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
@@ -95,12 +137,10 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
       {/* The hobo */}
       <Pressable onPress={onPressHobo} style={styles.hoboWrap} hitSlop={20}>
         <Animated.View style={{ alignItems: 'center', transform: [{ scaleY: bodyScale }] }}>
-          {/* Beanie */}
-          <View style={styles.beanie}>
-            <View style={styles.pompom} />
-          </View>
+          {/* Hat (beanie, top hat, cap, or just hair) */}
+          <Hat look={look} />
           {/* Head */}
-          <View style={styles.head}>
+          <View style={[styles.head, { backgroundColor: look.skinTone }]}>
             <View style={styles.eyes}>
               {sleeping ? (
                 <>
@@ -115,10 +155,10 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
               )}
             </View>
             <View style={styles.nose} />
-            <View style={styles.beard} />
+            {hasBeard && <View style={[styles.beard, { backgroundColor: look.beardColor }]} />}
           </View>
           {/* Coat */}
-          <View style={styles.coat}>
+          <View style={[styles.coat, { backgroundColor: look.coatColor }]}>
             <View style={styles.patch} />
             <View style={styles.button} />
             <View style={[styles.button, { top: 26 }]} />
@@ -126,7 +166,7 @@ export default function HoboScene({ sleeping, equipped, speech, onPressHobo, hei
           {/* Legs + boots */}
           <View style={styles.legs}>
             <View style={styles.boot}>
-              <View style={styles.toe} />
+              <View style={[styles.toe, { backgroundColor: look.skinTone }]} />
             </View>
             <View style={styles.boot} />
           </View>
@@ -182,7 +222,14 @@ const styles = StyleSheet.create({
   leg: { width: 8, height: 24, backgroundColor: '#3D3530' },
 
   hoboWrap: { position: 'absolute', bottom: 52, alignSelf: 'center', alignItems: 'center' },
-  beanie: { width: 46, height: 22, backgroundColor: '#C44536', borderTopLeftRadius: 23, borderTopRightRadius: 23, marginBottom: -4, zIndex: 2, alignItems: 'center' },
+  beanie: { width: 46, height: 22, borderTopLeftRadius: 23, borderTopRightRadius: 23, marginBottom: -4, zIndex: 2, alignItems: 'center' },
+  hatWrap: { alignItems: 'center', marginBottom: -4, zIndex: 2 },
+  topCrown: { width: 34, height: 30, borderTopLeftRadius: 4, borderTopRightRadius: 4, justifyContent: 'flex-end' },
+  topBand: { height: 5, backgroundColor: 'rgba(255,255,255,0.35)', marginBottom: 3 },
+  topBrim: { width: 58, height: 6, borderRadius: 3 },
+  capDome: { width: 48, height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  capVisor: { width: 26, height: 6, borderRadius: 3, alignSelf: 'flex-end', marginRight: -12, marginTop: -3 },
+  hair: { width: 58, height: 26, borderRadius: 13, marginBottom: -12, zIndex: 0 },
   pompom: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#F1E4C8', marginTop: -6 },
   head: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#E9B98F', alignItems: 'center', zIndex: 1 },
   eyes: { flexDirection: 'row', gap: 12, marginTop: 14 },

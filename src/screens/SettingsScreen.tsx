@@ -59,7 +59,7 @@ export default function SettingsScreen() {
       </View>
       <Text style={styles.title}>Settings</Text>
       <View style={styles.card}>
-        <Text style={styles.label}>Hobo's name</Text>
+        <Text style={styles.label}>Sir Reginald's name (only he can be renamed)</Text>
         <TextInput
           style={styles.input}
           value={name}

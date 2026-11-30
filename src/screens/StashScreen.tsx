@@ -4,6 +4,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RARITY_COLORS, findGift } from '../data/catalog';
 import { playSfx } from '../sound/sfx';
+import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
 
@@ -24,7 +25,7 @@ export default function StashScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>The Stash</Text>
-      <Text style={styles.sub}>Stuff {state.hoboName} "found". Sell it for bottle caps.</Text>
+      <Text style={styles.sub}>Stuff {activeName(state)} "found". Sell it for bottle caps.</Text>
 
       {entries.length === 0 ? (
         <View style={styles.empty}>

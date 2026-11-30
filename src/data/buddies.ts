@@ -29,7 +29,8 @@ export const BUDDIES: Buddy[] = [
     name: 'Sir Reginald',
     price: 0,
     personality: 'A gentleman of leisure with big plans and a secret taste for caviar.',
-    look: { emoji: '🎩', hatStyle: 'tophat', hatColor: '#3a3a3a', coatColor: '#6b4f3a', beardColor: '#9a9a9a', skinTone: '#e8b98f' },
+    // Keeps the red beanie he has always worn in the app (owner decision).
+    look: { emoji: '🧶', hatStyle: 'beanie', hatColor: '#c44536', coatColor: '#6b5440', beardColor: '#9a9184', skinTone: '#e9b98f' },
     lines: [
       'I am not napping. I am strategizing horizontally.',
       'One day this bench will have a gift shop.',

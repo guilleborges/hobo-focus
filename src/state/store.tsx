@@ -3,8 +3,32 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
-import { Slot, findDecor, findGift } from '../data/catalog';
+import { BUDDIES, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
+import { Slot, findGift } from '../data/catalog';
+import { clampMonthlyGoal } from '../data/goals';
+import { MysteryResult, findMysteryBox } from '../data/mystery';
+import { findQuest } from '../data/quests';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
+import { ACHIEVEMENTS } from '../data/achievements';
+import { canBuyNow, findAnyDecor } from './decor';
+import {
+  Counters,
+  Letter,
+  Lifetime,
+  QuestSet,
+  QuestState,
+  checkAchievements,
+  emptyCounters,
+  emptyLifetime,
+  goalStatus,
+  isLegendary,
+  lifetimeFromHistory,
+  maybeWriteLetter,
+  questViews,
+  recordEvent,
+  rollQuests,
+  sessionCounters,
+} from './progress';
 import { setSfxEnabled } from '../sound/sfx';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
@@ -72,11 +96,24 @@ export interface State {
   tasks: Task[];
   tags: Tag[];
   focusOn: { taskId: string | null; tagId: string | null }; // Bench "Working on" choice
+  // ---- Chunk C: reasons to come back ----
+  quests: QuestState; // today's and this week's quests + their progress
+  lifetime: Lifetime; // all-time numbers for achievements
+  achievements: Record<string, number>; // achievement id -> when it was unlocked
+  achievementInbox: string[]; // unlocked, caps not collected yet (shown in a pop-up)
+  goal: { minutes: number | null; claimed: string[] }; // null = use the suggestion; claimed = month keys paid
+  letters: Letter[]; // weekly cardboard letters, newest first
+  letterWeek: string | null; // week key when we last checked for a letter
+  letterPopup: string | null; // letter id to show as a pop-up
+  firstOpenedAt: number | null; // first use (a brand-new user gets no letter the first week)
+  ownedBuddies: string[];
+  activeBuddy: string; // who sits on the bench
 }
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+const MAX_LETTERS = 104; // two years of letters
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -108,6 +145,17 @@ export const initialState: State = {
   tasks: [],
   tags: [],
   focusOn: { taskId: null, tagId: null },
+  quests: { daily: null, weekly: null },
+  lifetime: emptyLifetime(),
+  achievements: {},
+  achievementInbox: [],
+  goal: { minutes: null, claimed: [] },
+  letters: [],
+  letterWeek: null,
+  letterPopup: null,
+  firstOpenedAt: null,
+  ownedBuddies: [DEFAULT_BUDDY_ID],
+  activeBuddy: DEFAULT_BUDDY_ID,
 };
 
 /** Fills in missing timer fields (Phase 1 timers had only kind/startedAt/endsAt/minutes). */
@@ -145,6 +193,27 @@ function cleanTask(t: unknown): Task | null {
   };
 }
 
+const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+/** Fills missing fields of a saved quest set (or null if it's garbage). */
+function cleanQuestSet(q: unknown): QuestSet | null {
+  if (!isObj(q) || !str(q.key)) return null;
+  const c: Record<string, any> = isObj(q.c) ? q.c : {};
+  const base = emptyCounters();
+  const counters = { ...base } as Counters;
+  (Object.keys(base) as (keyof Counters)[]).forEach((k) => {
+    (counters as any)[k] = Array.isArray(base[k]) ? strList(c[k]) : num(c[k], 0);
+  });
+  return { key: q.key, ids: strList(q.ids), claimed: strList(q.claimed), c: counters };
+}
+
+/** Keeps only letters that have the fields the screen needs. */
+function cleanLetters(v: unknown): Letter[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((l) => isObj(l) && str(l.id) && Array.isArray(l.lines)).slice(0, MAX_LETTERS) as Letter[];
+}
+
 /**
  * Turns whatever was saved on the phone (any old version, or garbage) into a full, valid State.
  * New fields get defaults; old values are kept. Add a new step here for each future version.
@@ -171,6 +240,35 @@ export function migrate(raw: unknown): State {
   const f = isObj(r.focusOn) ? r.focusOn : {};
   s.focusOn = { taskId: str(f.taskId), tagId: str(f.tagId) };
 
+  // Version 3 -> 4: quests, achievements, monthly goal, letters, buddies.
+  const q = isObj(r.quests) ? r.quests : {};
+  s.quests = { daily: cleanQuestSet(q.daily), weekly: cleanQuestSet(q.weekly) };
+  // Old saves: rebuild all-time numbers from history, so earned achievements unlock on first launch.
+  if (isObj(r.lifetime)) {
+    const saved = r.lifetime;
+    const L = emptyLifetime();
+    (Object.keys(L) as (keyof Lifetime)[]).forEach((k) => {
+      if (k !== 'startHours') L[k] = num(saved[k], 0);
+    });
+    L.startHours = Array.isArray(saved.startHours) ? saved.startHours.filter((h: unknown) => typeof h === 'number') : [];
+    s.lifetime = L;
+  } else {
+    s.lifetime = lifetimeFromHistory(s.sessions, s.tasks);
+  }
+  s.achievements = isObj(r.achievements) ? r.achievements : {};
+  s.achievementInbox = strList(r.achievementInbox);
+  const g = isObj(r.goal) ? r.goal : {};
+  s.goal = { minutes: typeof g.minutes === 'number' ? clampMonthlyGoal(g.minutes) : null, claimed: strList(g.claimed) };
+  s.letters = cleanLetters(r.letters);
+  s.letterWeek = str(r.letterWeek);
+  s.letterPopup = str(r.letterPopup);
+  const oldest = s.sessions.reduce<number | null>((min, x) => (typeof x?.startedAt === 'number' && (min === null || x.startedAt < min) ? x.startedAt : min), null);
+  s.firstOpenedAt = typeof r.firstOpenedAt === 'number' ? r.firstOpenedAt : oldest;
+  const owned = strList(r.ownedBuddies);
+  s.ownedBuddies = owned.includes(DEFAULT_BUDDY_ID) ? owned : [DEFAULT_BUDDY_ID, ...owned];
+  // A buddy that no longer exists (or isn't owned) gives the bench back to Sir Reginald
+  s.activeBuddy = str(r.activeBuddy) && findBuddy(r.activeBuddy) && s.ownedBuddies.includes(r.activeBuddy) ? r.activeBuddy : DEFAULT_BUDDY_ID;
+
   s.schemaVersion = SCHEMA_VERSION;
   return s;
 }
@@ -183,11 +281,11 @@ type Action =
   | { type: 'RESUME'; at: number }
   | { type: 'TIME_UP' }
   | { type: 'KEEP_GOING'; at: number; maxMs: number }
-  | { type: 'FINISH_FOCUS'; success: boolean; itemId: string; caps: number; minutes?: number }
+  | { type: 'FINISH_FOCUS'; success: boolean; itemId: string; caps: number; minutes?: number; at?: number }
   | { type: 'SET_NOTIF'; notif: State['notif'] }
   | { type: 'NOTIF_ASKED' }
-  | { type: 'SELL'; itemId: string; count: number }
-  | { type: 'BUY'; decorId: string }
+  | { type: 'SELL'; itemId: string; count: number; at?: number }
+  | { type: 'BUY'; decorId: string; at?: number }
   | { type: 'EQUIP'; slot: Slot; decorId: string | null }
   | { type: 'SETTINGS'; settings: Partial<Settings> }
   | { type: 'RENAME'; name: string }
@@ -202,7 +300,17 @@ type Action =
   | { type: 'ADD_TAG'; tag: Tag }
   | { type: 'UPDATE_TAG'; id: string; name?: string; color?: string }
   | { type: 'DELETE_TAG'; id: string }
-  | { type: 'SET_FOCUS_ON'; taskId: string | null; tagId: string | null };
+  | { type: 'SET_FOCUS_ON'; taskId: string | null; tagId: string | null }
+  // Quests, achievements, goal, letters, buddies, mystery boxes
+  | { type: 'TICK'; at: number } // app opened / every minute: new quests, weekly letter, achievements
+  | { type: 'CLAIM_QUEST'; id: string; at: number }
+  | { type: 'COLLECT_ACHIEVEMENTS' }
+  | { type: 'SET_GOAL'; minutes: number }
+  | { type: 'CLAIM_GOAL'; at: number }
+  | { type: 'READ_LETTER'; id: string }
+  | { type: 'BUY_BUDDY'; id: string; at: number }
+  | { type: 'SET_BUDDY'; id: string }
+  | { type: 'OPEN_MYSTERY'; boxId: string; result: MysteryResult; at: number };
 
 export type StoreAction = Action;
 
@@ -211,6 +319,21 @@ const mapTask = (state: State, id: string, fn: (t: Task) => Task): State => ({
   ...state,
   tasks: state.tasks.map((t) => (t.id === id ? fn(t) : t)),
 });
+
+/** Adds a "something happened" change to today's and this week's quest progress. */
+const track = (state: State, at: number, change: (c: Counters) => Counters): State => ({
+  ...state,
+  quests: recordEvent(state.quests, at, change),
+});
+
+/** Spending caps in the shop counts for the "spend caps" quest. */
+const spend = (state: State, at: number, caps: number): State => track(state, at, (c) => ({ ...c, spent: c.spent + caps }));
+
+/** Marking tasks done (+1) or undoing it (-1) counts for quests and achievements. */
+function taskDoneDelta(state: State, at: number, delta: 1 | -1): State {
+  const s = track(state, at, (c) => ({ ...c, tasksDone: Math.max(0, c.tasksDone + delta) }));
+  return { ...s, lifetime: { ...s.lifetime, tasksDone: Math.max(0, s.lifetime.tasksDone + delta) } };
+}
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -259,14 +382,32 @@ export function reducer(state: State, action: Action): State {
         ...(a.taskId ? { taskId: a.taskId } : {}),
         ...(a.tagId ? { tagId: a.tagId } : {}),
       };
-      return {
+      const at = action.at ?? Date.now();
+      const extra = a.keepGoing ? Math.max(0, session.minutes - a.minutes) : 0;
+      const L = state.lifetime;
+      const hour = new Date(a.startedAt).getHours();
+      let next: State = {
         ...state,
         active: null,
         cycle: action.success ? state.cycle + 1 : 0, // failing resets the long-break cycle
         caps: state.caps + action.caps,
         stash: { ...state.stash, [action.itemId]: (state.stash[action.itemId] ?? 0) + 1 },
         sessions: [session, ...state.sessions].slice(0, MAX_SESSIONS),
+        lifetime: action.success
+          ? {
+              ...L,
+              sessions: L.sessions + 1,
+              focusMin: L.focusMin + session.minutes,
+              legendary: L.legendary + (isLegendary(action.itemId) ? 1 : 0),
+              bestOvertime: Math.max(L.bestOvertime, extra),
+              startHours: L.startHours.includes(hour) ? L.startHours : [...L.startHours, hour],
+            }
+          : L,
       };
+      next = track(next, at, (c) =>
+        sessionCounters(c, { success: action.success, minutes: session.minutes, extra, paused: a.pauses > 0, tagId: a.tagId, at }),
+      );
+      return checkAchievements(next, at);
     }
     case 'SET_NOTIF':
       if (state.notif?.id === action.notif?.id) return state;
@@ -280,17 +421,20 @@ export function reducer(state: State, action: Action): State {
       if (!gift || n <= 0) return state;
       const stash = { ...state.stash, [action.itemId]: have - n };
       if (stash[action.itemId] === 0) delete stash[action.itemId];
-      return { ...state, stash, caps: state.caps + gift.value * n };
+      return track({ ...state, stash, caps: state.caps + gift.value * n }, action.at ?? Date.now(), (c) => ({ ...c, sold: c.sold + n }));
     }
     case 'BUY': {
-      const d = findDecor(action.decorId);
+      const at = action.at ?? Date.now();
+      const d = findAnyDecor(action.decorId);
       if (!d || state.owned.includes(d.id) || state.caps < d.price) return state;
-      return {
+      if (!canBuyNow(d, at)) return state; // seasonal item, out of season ("Sold out for the season")
+      const next = {
         ...state,
         caps: state.caps - d.price,
         owned: [...state.owned, d.id],
         equipped: { ...state.equipped, [d.slot]: d.id },
       };
+      return checkAchievements(d.price > 0 ? spend(next, at, d.price) : next, at);
     }
     case 'EQUIP': {
       const equipped = { ...state.equipped };
@@ -326,12 +470,12 @@ export function reducer(state: State, action: Action): State {
         // Undo: also remove the next copy of a repeating task, if it wasn't touched yet
         const copy = state.tasks.find((t) => t.id === task.nextId);
         const removeCopy = copy && !copy.done;
-        return {
+        return taskDoneDelta({
           ...state,
           tasks: state.tasks
             .filter((t) => !(removeCopy && t.id === copy.id))
             .map((t) => (t.id === task.id ? { ...t, done: false, doneAt: null, nextId: removeCopy ? undefined : t.nextId } : t)),
-        };
+        }, action.at, -1);
       }
       // Mark done. A repeating task makes a fresh copy with the next due date.
       const today = dayKey(action.at);
@@ -354,7 +498,8 @@ export function reducer(state: State, action: Action): State {
       );
       // The Bench stops pointing at a finished task (the tag stays)
       const focusOn = state.focusOn.taskId === task.id ? { ...state.focusOn, taskId: null } : state.focusOn;
-      return { ...state, focusOn, tasks: nextTask ? [nextTask, ...tasks] : tasks };
+      const done = taskDoneDelta({ ...state, focusOn, tasks: nextTask ? [nextTask, ...tasks] : tasks }, action.at, 1);
+      return checkAchievements(done, action.at);
     }
     case 'DELETE_TASK': {
       // Sessions keep their taskId; stats show them as "Deleted task".
@@ -395,6 +540,90 @@ export function reducer(state: State, action: Action): State {
     case 'SET_FOCUS_ON':
       if (state.active?.kind === 'focus') return state; // locked while focusing
       return { ...state, focusOn: { taskId: action.taskId, tagId: action.tagId } };
+
+    // ---- Quests, achievements, goal, letters ----
+    case 'TICK': {
+      // Runs on app open and every minute. Each step returns the same object if nothing changed.
+      const quests = rollQuests(state.quests, action.at);
+      let next = quests === state.quests ? state : { ...state, quests };
+      next = maybeWriteLetter(next, action.at);
+      next = checkAchievements(next, action.at); // also unlocks old achievements after an update
+      return next;
+    }
+    case 'CLAIM_QUEST': {
+      const quests = rollQuests(state.quests, action.at); // a quest from yesterday is gone
+      const which = quests.daily?.ids.includes(action.id) ? 'daily' : quests.weekly?.ids.includes(action.id) ? 'weekly' : null;
+      const set = which ? quests[which] : null;
+      const view = questViews(set).find((v) => v.quest.id === action.id);
+      if (!which || !set || !view || !view.done || view.claimed) return quests === state.quests ? state : { ...state, quests };
+      return {
+        ...state,
+        caps: state.caps + (findQuest(action.id)?.reward ?? 0),
+        quests: { ...quests, [which]: { ...set, claimed: [...set.claimed, action.id] } },
+      };
+    }
+    case 'COLLECT_ACHIEVEMENTS': {
+      if (state.achievementInbox.length === 0) return state;
+      const ids = [...new Set(state.achievementInbox)];
+      const caps = ids.reduce((sum, id) => sum + (ACHIEVEMENTS.find((a) => a.id === id)?.reward ?? 0), 0);
+      return { ...state, caps: state.caps + caps, achievementInbox: [] };
+    }
+    case 'SET_GOAL':
+      return { ...state, goal: { ...state.goal, minutes: clampMonthlyGoal(action.minutes) } };
+    case 'CLAIM_GOAL': {
+      const g = goalStatus(state, action.at);
+      if (!g.reached || g.claimed) return state; // paid once per month, even if the goal changes
+      return { ...state, caps: state.caps + g.reward, goal: { ...state.goal, claimed: [...state.goal.claimed, g.month].slice(-24) } };
+    }
+    case 'READ_LETTER':
+      return {
+        ...state,
+        letters: state.letters.map((l) => (l.id === action.id ? { ...l, read: true } : l)),
+        letterPopup: state.letterPopup === action.id ? null : state.letterPopup,
+      };
+
+    // ---- Buddies ----
+    case 'BUY_BUDDY': {
+      const b = BUDDIES.find((x) => x.id === action.id);
+      if (!b || state.ownedBuddies.includes(b.id) || state.caps < b.price) return state;
+      const focusing = state.active?.kind === 'focus';
+      const next: State = {
+        ...state,
+        caps: state.caps - b.price,
+        ownedBuddies: [...state.ownedBuddies, b.id],
+        activeBuddy: focusing ? state.activeBuddy : b.id, // the new buddy takes the bench (not mid-session)
+      };
+      return checkAchievements(spend(next, action.at, b.price), action.at);
+    }
+    case 'SET_BUDDY':
+      if (state.active?.kind === 'focus') return state; // no switching while focusing
+      if (!state.ownedBuddies.includes(action.id) || !findBuddy(action.id)) return state;
+      return { ...state, activeBuddy: action.id };
+
+    // ---- Mystery boxes ----
+    case 'OPEN_MYSTERY': {
+      // The roll happens outside (random); here we check the price and apply the result.
+      const box = findMysteryBox(action.boxId);
+      if (!box || state.caps < box.price) return state;
+      const r = action.result;
+      let next: State = { ...state, caps: state.caps - box.price };
+      let legendary = 0;
+      if (r.kind === 'gift') {
+        if (!findGift(r.giftId)) return state;
+        next.stash = { ...next.stash, [r.giftId]: (next.stash[r.giftId] ?? 0) + 1 };
+        legendary = isLegendary(r.giftId) ? 1 : 0;
+      } else if (r.kind === 'decor') {
+        const d = findAnyDecor(r.decorId);
+        if (!d) return state;
+        if (!next.owned.includes(d.id)) next.owned = [...next.owned, d.id];
+        next.equipped = { ...next.equipped, [d.slot]: d.id };
+      } else {
+        next.caps += Math.max(0, r.caps); // whole pool owned: money back instead
+      }
+      next.lifetime = { ...next.lifetime, mystery: next.lifetime.mystery + 1, legendary: next.lifetime.legendary + legendary };
+      next = track(next, action.at, (c) => ({ ...c, spent: c.spent + box.price, mystery: c.mystery + 1 }));
+      return checkAchievements(next, action.at);
+    }
   }
 }
 

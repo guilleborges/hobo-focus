@@ -4,7 +4,9 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import GoalCard from '../components/GoalCard';
 import { findGift } from '../data/catalog';
+import { claimableCount } from '../state/progress';
 import { useStore } from '../state/store';
 import { Period, aggregate, isCurrentPeriod, periodTitle, sessionsInPeriod, shiftAnchor, streakDays } from '../stats/aggregate';
 import { C, shadow } from '../theme';
@@ -33,6 +35,8 @@ export default function LogScreen() {
   const list = useMemo(() => sessionsInPeriod(state.sessions, period, anchor), [state.sessions, period, anchor]);
   const max = Math.max(1, ...stats.bars.map((b) => b.minutes));
   const empty = stats.successCount + stats.failCount === 0;
+  const toClaim = claimableCount(state.quests);
+  const unread = state.letters.filter((l) => !l.read).length;
 
   const Stat = ({ label, value }: { label: string; value: string }) => (
     <View style={styles.stat}>
@@ -50,6 +54,22 @@ export default function LogScreen() {
         </Pressable>
       </View>
       <Text style={styles.streak}>🔥 {streakDays(state.sessions, now)}-day streak</Text>
+
+      {/* Quests, titles and letters open above the tabs */}
+      <View style={styles.links}>
+        <Pressable style={styles.link} onPress={() => router.push('/quests')}>
+          <Text style={styles.linkText}>📜 Plan{toClaim > 0 ? ` (${toClaim})` : ''}</Text>
+        </Pressable>
+        <Pressable style={styles.link} onPress={() => router.push('/achievements')}>
+          <Text style={styles.linkText}>🎖️ Titles</Text>
+        </Pressable>
+        <Pressable style={styles.link} onPress={() => router.push('/letters')}>
+          <Text style={styles.linkText}>✉️ Letters</Text>
+          {unread > 0 && <View style={styles.unread} />}
+        </Pressable>
+      </View>
+      <GoalCard />
+      <View style={{ height: 12 }} />
 
       {/* Day / Week / Month / Year */}
       <View style={styles.tabs}>
@@ -182,6 +202,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
   gear: { padding: 6 },
   streak: { color: C.inkSoft, fontWeight: '700', marginBottom: 12 },
+  links: { flexDirection: 'row', gap: 8 },
+  link: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  linkText: { fontWeight: '800', color: C.ink, fontSize: 13 },
+  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
   tabs: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 18, padding: 4, borderWidth: 1, borderColor: C.line },
   tab: { flex: 1, paddingVertical: 8, borderRadius: 14, alignItems: 'center' },
   tabOn: { backgroundColor: C.ink },
