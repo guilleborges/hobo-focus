@@ -34,6 +34,7 @@ import { setSfxEnabled } from '../sound/sfx';
 import { MAX_PLACED_PROPS, findProp } from '../data/props';
 import { ANCHORS, AnchorId } from '../props/types';
 import { canUseProp, freeAnchorFor, isPro } from './pro';
+import { isDevBuild } from './devFlag';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -297,6 +298,8 @@ export function migrate(raw: unknown): State {
   s.placedProps = cleanPlacedProps(r.placedProps);
   const e = isObj(r.entitlements) ? r.entitlements : {};
   s.entitlements = e.pro === true ? { pro: true, source: e.source === 'dev' ? 'dev' : null } : { pro: false, source: null };
+  // The "Pro (testing)" toggle is for dev builds only: a release build never keeps a dev-made Pro
+  if (s.entitlements.source === 'dev' && !isDevBuild()) s.entitlements = { pro: false, source: null };
 
   s.schemaVersion = SCHEMA_VERSION;
   return s;
@@ -697,6 +700,7 @@ export function reducer(state: State, action: Action): State {
     }
     case 'SET_PRO':
       if (isPro(state) === action.on) return state;
+      if (action.on && !isDevBuild()) return state; // testing toggle: dev builds only
       // Placements are untouched: Pro props just hide / come back
       return { ...state, entitlements: action.on ? { pro: true, source: 'dev' } : { pro: false, source: null } };
   }

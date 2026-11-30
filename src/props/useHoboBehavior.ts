@@ -17,6 +17,7 @@ export interface HoboBehaviorInput {
   sleeping: boolean; // the hobo is asleep right now (focus running)
   onBreak: boolean;
   screenFocused: boolean; // the Bench is on screen (not another tab)
+  modalOpen?: boolean; // a global pop-up (reward, achievement, letter) covers the screen: pause everything
   onHoboFallback: () => void; // tap on the hobo when no prop interaction plays (shows the usual quote)
 }
 
@@ -53,7 +54,7 @@ export function useHoboBehavior(input: HoboBehaviorInput): HoboBehavior {
   const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPlayed = useRef<Record<string, number>>({});
   const lastFocusMove = useRef<number | null>(null);
-  const live = screenFocused && appActive; // Bench visible and app in the foreground
+  const live = screenFocused && appActive && !input.modalOpen; // Bench visible, app in the foreground, no pop-up on top
 
   const stop = useCallback(() => {
     if (endTimer.current) clearTimeout(endTimer.current);
@@ -154,9 +155,15 @@ export function useHoboBehavior(input: HoboBehaviorInput): HoboBehavior {
 
   // Idle timer: every 20-40 s while awake on the Bench, also during breaks (rule 6)
   const idleOk = live && !focusing && !reward && !showing && input.placed.length > 0;
+  // If a check finds nothing (e.g. everything on cooldown) we must schedule the next one,
+  // otherwise idle moves stop for good. When something plays, `showing` turns idleOk off and back on.
   useEffect(() => {
     if (!idleOk) return;
-    const id = setTimeout(() => fire('idle'), nextIdleDelay(Math.random));
+    let id: ReturnType<typeof setTimeout>;
+    const check = () => {
+      if (!fire('idle')) id = setTimeout(check, nextIdleDelay(Math.random));
+    };
+    id = setTimeout(check, nextIdleDelay(Math.random));
     return () => clearTimeout(id);
   }, [idleOk, fire]);
 

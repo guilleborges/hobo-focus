@@ -11,7 +11,8 @@ import { visibleProps } from '../state/pro';
 import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
-import { useTimer } from '../state/timer';
+import { globalPopups } from '../state/popups';
+import { useReward, useTimer } from '../state/timer';
 import { C, shadow } from '../theme';
 
 const PRESETS = [15, 25, 45, 60];
@@ -50,6 +51,8 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
   const { placedProps, entitlements } = state;
   const placed = useMemo(() => visibleProps({ placedProps, entitlements }), [placedProps, entitlements]);
   const placedDefs = useMemo(() => placed.map((x) => x.prop), [placed]);
+  const { reward } = useReward();
+  const modalOpen = globalPopups(state, !!reward).modalOpen; // pause prop moves under any global pop-up
   const hobo = useHoboBehavior({
     placed: placedDefs,
     buddyId: buddy.id,
@@ -57,6 +60,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
     sleeping,
     onBreak,
     screenFocused: isFocused,
+    modalOpen,
     onHoboFallback: () => setSpeech(pickLine(focusing ? FOCUS_LINES : idle)),
   });
 

@@ -2,13 +2,13 @@
 // Also: mystery boxes, seasonal ("Limited") decor, and the way to the Buddies screen.
 
 import { router } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
-import { MAX_PLACED_PROPS, PROPS } from '../data/props';
+import { MAX_PLACED_PROPS, PROPS, findProp } from '../data/props';
 import { AnchorId, PropDef } from '../props/types';
 import { anchorOf, canUseProp, freeAnchorFor, visibleProps } from '../state/pro';
 import { SEASONAL_DECOR, currentCollection, isAvailable } from '../data/seasonal';
@@ -42,6 +42,12 @@ export default function ShopScreen() {
   const sortedProps = [...PROPS.filter((p) => !p.pro), ...PROPS.filter((p) => p.pro)]; // free prop first
   const [club, setClub] = useState<PropDef | null>(null); // "Private Club" sheet for a locked prop
   const [swap, setSwap] = useState<{ prop: PropDef; anchors: AnchorId[] } | null>(null); // "replace which?" sheet
+  // A session starting closes both sheets for good (they must not pop back when it ends)
+  useEffect(() => {
+    if (!focusing) return;
+    setClub(null);
+    setSwap(null);
+  }, [focusing]);
 
   const placeProp = (prop: PropDef) => {
     const now = latest.current;
@@ -56,10 +62,13 @@ export default function ShopScreen() {
       playSfx('button_tap');
       return;
     }
-    // No room: ask which placed prop to replace (only the swaps the store would accept)
-    const anchors = (Object.keys(now.placedProps) as AnchorId[]).filter(
-      (a) => reducer(now, { type: 'PLACE_PROP', propId: prop.id, replace: a }) !== now,
-    );
+    // No room: ask which placed prop to replace (only the swaps the store would accept).
+    // Resting ex-Pro props keep their place, so their spots are never offered.
+    const anchors = (Object.keys(now.placedProps) as AnchorId[]).filter((a) => {
+      const held = findProp(now.placedProps[a]!);
+      if (held && !canUseProp(now, held)) return false;
+      return reducer(now, { type: 'PLACE_PROP', propId: prop.id, replace: a }) !== now;
+    });
     if (anchors.length === 0) {
       Alert.alert('No room in the park', 'That spot is taken. Remove a prop first.');
       return;

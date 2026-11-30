@@ -73,7 +73,7 @@ export function lineFor(ix: Interaction, buddyId: string, rand: () => number): s
 
 /**
  * One full engine step: eligible -> pick -> line. Returns what to show, or null (nothing eligible).
- * While focusing there is never a line or a sound (rule 1).
+ * While focusing there is never a line, a sound or a prop animation (rule 1): only the pose changes.
  */
 export function decide(ctx: EngineCtx, buddyId: string, rand: () => number): Played | null {
   const c = pick(eligible(ctx), rand);
@@ -85,7 +85,7 @@ export function decide(ctx: EngineCtx, buddyId: string, rand: () => number): Pla
     pose: c.ix.pose,
     line: quiet ? undefined : lineFor(c.ix, buddyId, rand),
     sfx: quiet ? undefined : c.ix.sfx,
-    anim: c.ix.propAnim ?? 'none',
+    anim: quiet ? 'none' : (c.ix.propAnim ?? 'none'),
     durationMs: c.ix.durationMs,
   };
 }

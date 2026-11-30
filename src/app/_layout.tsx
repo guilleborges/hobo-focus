@@ -10,6 +10,7 @@ import AchievementModal from '../components/AchievementModal';
 import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { onNotificationTap, setupNotifications } from '../state/notify';
+import { globalPopups } from '../state/popups';
 import { StoreProvider, useStore } from '../state/store';
 import { TimerProvider, useReward } from '../state/timer';
 import { useComeBack } from '../state/useComeBack';
@@ -23,11 +24,8 @@ function Shell() {
   const insets = useSafeAreaInsets();
   useComeBack(); // new quests each day, weekly letter, achievement checks, sounds
 
-  // One pop-up at a time: reward first, then achievements, then the weekly letter.
-  // Nothing pops up in the middle of a focus session.
-  const calm = state.loaded && !reward && state.active?.kind !== 'focus';
-  const showAchievements = calm && state.achievementInbox.length > 0;
-  const letter = calm && !showAchievements ? (state.letters.find((l) => l.id === state.letterPopup) ?? null) : null;
+  // One pop-up at a time: reward first, then achievements, then the weekly letter (rules in state/popups.ts).
+  const { showAchievements, letter } = globalPopups(state, !!reward);
 
   // Tapping a "time's up" notification opens the Bench
   useEffect(() => onNotificationTap(() => router.navigate('/')), []);
