@@ -202,6 +202,24 @@ Props sit at 5 scene anchors (ground left/right, bench left/right, sky) in a 48d
 - **Motion is code, not art:** body bob/sway/hop/shake/lean and prop wiggle/bounce/glow/spin/float are transforms, so one still frame per pose/prop is enough.
 - After adding a file, add one `require` line in `src/props/art.ts` (`PROP_ART` / `POSE_ART`).
 
+### Provisional art pipeline (what the app draws today)
+
+Until the final PNGs exist, every picture in the app is an SVG drawn by small Python scripts in `scripts/art/`, in one shared style. Nothing in this folder ships with the app: the scripts write TypeScript files that the app imports.
+
+- `scripts/art/common.py`: the shared style (ink `#3B2F25`, outline widths, palette, one shadow tone, light from the top-left, drawing helpers). Change the look here and every drawing follows.
+- `scripts/art/gen_characters.py` writes `src/art/characters/poses.generated.ts`: 14 poses on a 480x600 canvas (no bench, seat line at y≈400), with color tokens that `src/art/characters/compose.ts` fills in from each buddy's `look`, plus each buddy's extras (monocle, tie...). Drawn by `<HoboArt pose look buddyId width />`.
+- `scripts/art/gen_scene.py` writes `src/art/scene/scene.generated.ts`: the 3 park backgrounds (1200x880, by time of day), the bench, every decor item, every prop (idle + active) and the mystery boxes. Drawn by `<Background>`, `<Bench>`, `<DecorArt>`, `<PropArt>`, `<MysteryArt>` in `src/art/SceneArt.tsx`.
+- Regenerate after editing a script (from anywhere):
+  ```
+  python3 -I scripts/art/gen_characters.py
+  python3 -I scripts/art/gen_scene.py
+  ```
+  `gen_scene.py` also checks the ids against `src/data/` and lists any item without a drawing.
+- **Adding art for a new decor item or prop:** first add it to `src/data/` (catalog, seasonal or props). Then in `gen_scene.py` write a small drawing function and add one line to the registry: `DECOR_FNS` (`'id': (SQUARE, fn)`, or `SHELTER` for shelters), `SEAT_FNS` for seats, `PROP_FNS` (`'id': (idle_fn, active_fn)`) or `MYSTERY_FNS`. Regenerate. Until then the app shows the item's emoji, so nothing breaks.
+- **Where things sit in the scene:** `src/components/HoboScene.tsx` (`sceneLayout`) places everything in background units, so the scene looks the same at any height. Shelter bottom-left, extra on the grass right of the bench, light bottom-right in front, floor under the bench, seat + character in the bench frame, props at the 5 anchors.
+- **Rules for drawn text:** no `&` in text on drawings (the app's SVG renderer shows `&amp;` literally); the generator swaps it for `+`.
+- **Replacing with final art later:** either edit/paste the SVG under the same id, or switch to PNGs (`src/props/art.ts` explains both for props and poses). Web previews draw each SVG as one image; phones use react-native-svg.
+
 ---
 
 ## 5. Technical export rules (Expo / Android)

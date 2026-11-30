@@ -173,7 +173,8 @@ def glow(cx, cy, r, color=GLOW, op=0.16, n=3):
 
 
 def T(x, y, s, size, fill=INK, weight='800', anchor='middle', extra=''):
-    s = s.replace('&', '&amp;')
+    # react-native-svg shows XML entities like &amp; literally, so drawn text never uses '&'.
+    s = s.replace('&', '+')
     return (f'<text x="{f(x)}" y="{f(y)}" font-family="{FONT}" font-size="{f(size)}" '
             f'font-weight="{weight}" text-anchor="{anchor}" fill="{fill}"{extra}>{s}</text>')
 
@@ -1422,7 +1423,7 @@ def crate():
     s.append(S(front, WOOD, WOOD_S, dx=-6, dy=-5, extra=planks))
     s.append(oline('M28,74 L28,142 M130,74 L130,142', 4, '#A87650'))
     s.append(S(rect(40, 96, 78, 26, 3), CREAM, '#EADFCB', dx=-2, dy=-2, sw=2.6,
-               extra=T(79, 107, 'LOST &', 9, INK, weight='900') + T(79, 118, 'FOUND', 9, INK, weight='900')))
+               extra=T(79, 107, 'LOST +', 9, INK, weight='900') + T(79, 118, 'FOUND', 9, INK, weight='900')))
     # silk ribbon + bow on top
     s.append(fillp(rect(74, 56, 12, 14, 0, 0), SILK) + L('M74,56 L74,70 M86,56 L86,70', 2))
     bl = cr([(78, 54), (56, 32), (44, 40), (52, 58), (76, 60)])

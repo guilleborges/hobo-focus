@@ -62,8 +62,11 @@ describe('HoboScene props', () => {
         onPressProp={onPressProp}
       />,
     );
-    expect(screen.getByText(FREE.emoji)).toBeTruthy();
-    expect(screen.getByText(harmonica.emoji)).toBeTruthy();
+    // Props are drawn as art now (no emoji): find them by name, each with its drawing inside
+    expect(screen.getByLabelText(FREE.name)).toBeTruthy();
+    expect(screen.getByLabelText(harmonica.name)).toBeTruthy();
+    expect(screen.queryByText(FREE.emoji)).toBeNull();
+    expect(screen.getAllByTestId('svg-art').length).toBeGreaterThanOrEqual(4); // background, bench, hobo, props
     await fireEvent.press(screen.getByLabelText(harmonica.name));
     expect(onPressProp).toHaveBeenCalledWith('harmonica');
     view.unmount();

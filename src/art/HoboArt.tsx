@@ -5,11 +5,11 @@
 //   <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} width={240} />
 
 import { memo, useMemo } from 'react';
-import { SvgXml } from 'react-native-svg';
 
 import type { BuddyLook } from '../data/buddies';
 import type { HoboPose } from '../props/types';
 import { composeHoboSvg } from './characters/compose';
+import { SvgArt } from './SvgArt';
 
 /** The art is drawn on a 480 x 600 canvas. */
 export const HOBO_ART_RATIO = 600 / 480;
@@ -31,7 +31,7 @@ function HoboArt({ pose, look, buddyId, width }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pose, buddyId, look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone],
   );
-  return <SvgXml xml={xml} width={width} height={width * HOBO_ART_RATIO} />;
+  return <SvgArt xml={xml} width={width} height={width * HOBO_ART_RATIO} />;
 }
 
 export default memo(HoboArt);

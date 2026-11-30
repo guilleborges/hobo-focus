@@ -23,3 +23,11 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3 },
   SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' },
 }));
+// SVG art: draw a plain View instead of parsing the big SVG strings (faster, no native code in tests).
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const actual = jest.requireActual('react-native-svg');
+  const SvgXml = ({ width, height }) => React.createElement(View, { testID: 'svg-art', style: { width, height } });
+  return { ...actual, SvgXml };
+});

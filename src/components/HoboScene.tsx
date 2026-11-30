@@ -1,11 +1,17 @@
-// The park scene with the hobo. Drawn with simple shapes as placeholder art.
-// Later you can replace this with real illustrations (PNG images).
+// The park scene with the hobo, drawn with the provisional SVG art (src/art/).
+// Layers, back to front: background (sky by time of day) > shelter, extra, floor > seat >
+// the hobo > light > placed props > Zzz > speech bubble.
+//
+// Everything is positioned in "background units": the background art is 1200 x 880 and
+// the bench/character frame sits on it at BENCH_PLACEMENT. One number (`s`, dp per unit)
+// scales it all, so the scene looks the same at any height (220-320 dp).
 
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
+import { Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import HoboArt from '../art/HoboArt';
+import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
+import { BUDDIES, BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot } from '../data/catalog';
-import { findAnyDecor } from '../state/decor';
 import { poseArt, propVisual } from '../props/art';
 import { POSES } from '../props/poses';
 import type { AnchorId, HoboPose, PoseDef, PropAnim, PropDef } from '../props/types';
@@ -26,27 +32,127 @@ interface Props {
   onPressProp?: (propId: string) => void;
 }
 
-/** Where each prop anchor sits in the scene (clear of decor slots and the speech bubble). */
-const PROP_SIZE = 48;
-const ANCHOR_STYLE: Record<AnchorId, ViewStyle> = {
-  ground_left: { bottom: 0, left: '16%' },                              // grass, in front of the shelter
-  ground_right: { bottom: 0, right: 34 },                               // grass, in front of the light
-  bench_left: { bottom: 58, left: '50%', marginLeft: -64 - PROP_SIZE / 2 }, // seat, left of the hobo
-  bench_right: { bottom: 58, left: '50%', marginLeft: 64 - PROP_SIZE / 2 }, // seat, right of the hobo
-  sky: { top: 82, left: '30%' },                                        // below the speech bubble
+// ---------------------------------------------------------------- layout
+
+const BG_W = BACKGROUND_VIEWBOX.width; // 1200
+const BG_H = BACKGROUND_VIEWBOX.height; // 880
+/** The 480 x 600 bench/character frame, in background units. */
+const FRAME = {
+  x: BENCH_PLACEMENT.x,
+  y: BENCH_PLACEMENT.y,
+  w: 480 * BENCH_PLACEMENT.scale,
+  h: 600 * BENCH_PLACEMENT.scale,
 };
+/** Smallest comfortable tap target, in dp. */
+const MIN_TAP = 48;
+
+/** A box in background units: left edge, bottom edge (y grows downward), size. */
+type UnitBox = { x: number; yBottom: number; size: number };
+
+/**
+ * Where everything goes for a scene of W x H dp.
+ * The background is bottom-aligned and fills the scene (cropping the sides on narrow screens),
+ * so side items are pulled in to stay visible.
+ */
+function sceneLayout(W: number, H: number) {
+  const s = Math.max(W / BG_W, H / BG_H); // dp per background unit
+  const offX = (W - BG_W * s) / 2; // where background x=0 lands (negative = cropped)
+  const visLeft = -offX / s; // first visible background x
+  const visRight = BG_W - visLeft;
+
+  // Shelter: bottom-left on the grass, shrinks a bit when the screen is narrow so it doesn't hide the bench.
+  const shelterX = Math.max(16, visLeft + 10);
+  const shelterSize = Math.max(220, Math.min(340, 450 - shelterX));
+  const shelter: UnitBox = { x: shelterX, yBottom: 768, size: shelterSize };
+  // Light: bottom-right corner, in front.
+  const lightSize = 160;
+  const light: UnitBox = { x: Math.min(1160, visRight - 12) - lightSize, yBottom: 846, size: lightSize };
+  // Extra: right of the bench, on the grass behind the light.
+  const extraSize = 140;
+  const extra: UnitBox = { x: Math.min(1060, visRight - 90) - extraSize, yBottom: 700, size: extraSize };
+  // Floor: under the bench, centered.
+  const floorSize = 230;
+  const floor: UnitBox = { x: BG_W / 2 - floorSize / 2, yBottom: 898, size: floorSize };
+
+  const anchors: Record<AnchorId, UnitBox> = {
+    bench_left: { x: FRAME.x + 6, yBottom: 700, size: 136 },
+    bench_right: { x: FRAME.x + FRAME.w - 142, yBottom: 700, size: 136 },
+    ground_left: { x: shelterX + shelterSize * 0.5, yBottom: 880, size: 136 },
+    ground_right: { x: Math.min(842, light.x - 130), yBottom: 880, size: 130 },
+    sky: { x: Math.max(60, visLeft + 30), yBottom: 420, size: 170 },
+  };
+
+  /** Turn a unit box into an absolute dp style. */
+  const place = (b: UnitBox) => ({
+    position: 'absolute' as const,
+    left: offX + b.x * s,
+    bottom: (BG_H - b.yBottom) * s,
+    width: b.size * s,
+    height: b.size * s,
+  });
+
+  return { s, offX, shelter, light, extra, floor, anchors, place };
+}
+type Layout = ReturnType<typeof sceneLayout>;
+
+// ---------------------------------------------------------------- pieces
+
+/** The current hour; updates when the hour changes (the scene is memoized, so it can't rely on parent re-renders). */
+function useHour() {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000); // same hour = no re-render
+    return () => clearInterval(id);
+  }, []);
+  return hour;
+}
+
+/** Sky, skyline, trees, lamp and path. Only redraws when the time of day or the size changes. */
+const SceneBackground = memo(function SceneBackground({ time, s, offX }: { time: TimeOfDay; s: number; offX: number }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: offX, bottom: 0, width: BG_W * s, height: BG_H * s }}>
+      <Background time={time} width={BG_W * s} />
+    </View>
+  );
+});
+
+/** One decor item at its box (or nothing when the slot is empty). */
+function DecorAt({ id, box, layout }: { id?: string; box: UnitBox; layout: Layout }) {
+  if (!id) return null;
+  const size = box.size * layout.s;
+  return (
+    <View pointerEvents="none" style={[layout.place(box), styles.center]}>
+      <DecorArt id={id} size={size} />
+    </View>
+  );
+}
+
+/** The seat: the bench, or the equipped seat decor in the same 480x600 frame. */
+const Seat = memo(function Seat({ id, layout }: { id: string; layout: Layout }) {
+  const { s, offX } = layout;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', left: offX + FRAME.x * s, bottom: (BG_H - FRAME.y - FRAME.h) * s, width: FRAME.w * s, height: FRAME.h * s }}
+    >
+      {id === 'bench' ? <Bench width={FRAME.w * s} /> : <DecorArt id={id} size={FRAME.h * s} />}
+    </View>
+  );
+});
 
 /** A placed prop: tappable, with a small animation while the hobo uses it. */
 // memo: only re-renders when this prop's own inputs change (the Bench timer ticks every 500 ms).
 const PlacedProp = memo(function PlacedProp({
-  anchor,
   prop,
   anim,
+  box,
+  layout,
   onPress,
 }: {
-  anchor: AnchorId;
   prop: PropDef;
   anim: PropAnim;
+  box: UnitBox;
+  layout: Layout;
   onPress?: (id: string) => void;
 }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -88,22 +194,26 @@ const PlacedProp = memo(function PlacedProp({
     return { transform: t, glowOpacity: glow };
   }, [anim, v]);
 
+  const size = box.size * layout.s;
+  const slop = Math.max(6, Math.ceil((MIN_TAP - size) / 2) + 4); // tap target always >= 48 dp
   const visual = propVisual(prop, anim !== 'none');
   return (
     <Pressable
       onPress={onPress ? () => onPress(prop.id) : undefined}
       disabled={!onPress}
-      hitSlop={12}
+      hitSlop={slop}
       accessibilityRole="button"
       accessibilityLabel={prop.name}
-      style={[styles.prop, ANCHOR_STYLE[anchor]]}
+      style={[layout.place(box), styles.center]}
     >
-      {glowOpacity && <Animated.View style={[styles.propGlow, { opacity: glowOpacity }]} />}
+      {glowOpacity && <Animated.View style={[styles.propGlow, { width: size, height: size, borderRadius: size / 2, opacity: glowOpacity }]} />}
       <Animated.View style={{ transform }}>
         {visual.kind === 'image' ? (
-          <Image source={visual.source} style={styles.propImage} resizeMode="contain" />
+          <Image source={visual.source} style={{ width: size, height: size }} resizeMode="contain" />
+        ) : visual.kind === 'svg' ? (
+          <PropArt id={visual.id} active={visual.active} size={size} />
         ) : (
-          <Text style={styles.propEmoji}>{visual.emoji}</Text>
+          <Text style={{ fontSize: size * 0.66 }}>{visual.emoji}</Text>
         )}
       </Animated.View>
     </Pressable>
@@ -151,94 +261,16 @@ function useBodyMotion(body: PoseDef['body']) {
     return [
       { translateY: m.interpolate({ ...r, outputRange: body === 'hop' ? [0, 0, -12] : body === 'bob' ? [0, 0, -4] : [0, 0, 0] }) },
       { translateX: m.interpolate({ ...r, outputRange: body === 'shake' ? [-2, 0, 2] : [0, 0, 0] }) },
-      { rotate: m.interpolate({ ...r, outputRange: body === 'sway' ? ['-6deg', '0deg', '6deg'] : body === 'lean' ? ['0deg', '0deg', '-7deg'] : ['0deg', '0deg', '0deg'] }) },
+      { rotate: m.interpolate({ ...r, outputRange: body === 'sway' ? ['-4deg', '0deg', '4deg'] : body === 'lean' ? ['0deg', '0deg', '-5deg'] : ['0deg', '0deg', '0deg'] }) },
     ];
   }, [body, m]);
 }
 
-/** The current hour; updates when the hour changes (the scene is memoized, so it can't rely on parent re-renders). */
-function useHour() {
-  const [hour, setHour] = useState(() => new Date().getHours());
-  useEffect(() => {
-    const id = setInterval(() => setHour(new Date().getHours()), 60_000); // same hour = no re-render
-    return () => clearInterval(id);
-  }, []);
-  return hour;
-}
+// The character's tappable area inside the 480x600 frame (his body, not the empty bench ends,
+// so bench props next to him stay easy to tap).
+const HIT = { x: 120, y: 30, w: 240, h: 570 };
 
-function skyColors(hour: number) {
-  if (hour >= 6 && hour < 17) return { sky: '#BFE0EE', far: '#9DB8C4' };
-  if (hour >= 17 && hour < 20) return { sky: '#F2B880', far: '#B98A6E' };
-  return { sky: '#2E3557', far: '#1F2440' };
-}
-
-/** The hat (or hair) on top of the head, drawn from the buddy's look. */
-function Hat({ look }: { look: BuddyLook }) {
-  const color = look.hatColor;
-  switch (look.hatStyle) {
-    case 'beanie':
-      return (
-        <View style={[styles.beanie, { backgroundColor: color }]}>
-          <View style={styles.pompom} />
-        </View>
-      );
-    case 'tophat':
-      return (
-        <View style={styles.hatWrap}>
-          <View style={[styles.topCrown, { backgroundColor: color }]}>
-            <View style={styles.topBand} />
-          </View>
-          <View style={[styles.topBrim, { backgroundColor: color }]} />
-        </View>
-      );
-    case 'cap':
-      return (
-        <View style={styles.hatWrap}>
-          <View style={[styles.capDome, { backgroundColor: color }]} />
-          <View style={[styles.capVisor, { backgroundColor: color }]} />
-        </View>
-      );
-    case 'none':
-    default: {
-      // No hat: a fluffy hair puff (same color as the beard, or brown)
-      const hair = look.beardColor !== 'transparent' ? look.beardColor : '#5A4632';
-      return <View style={[styles.hair, { backgroundColor: hair }]} />;
-    }
-  }
-}
-
-/** The placeholder character drawn with shapes (until real pose art exists). */
-function DrawnHobo({ look, eyesClosed, bodyScale }: { look: BuddyLook; eyesClosed: boolean; bodyScale: Animated.AnimatedInterpolation<number> }) {
-  const hasBeard = look.beardColor !== 'transparent';
-  return (
-    <Animated.View style={{ alignItems: 'center', transform: [{ scaleY: bodyScale }] }}>
-      {/* Hat (beanie, top hat, cap, or just hair) */}
-      <Hat look={look} />
-      {/* Head */}
-      <View style={[styles.head, { backgroundColor: look.skinTone }]}>
-        <View style={styles.eyes}>
-          <View style={eyesClosed ? styles.eyeClosed : styles.eyeOpen} />
-          <View style={eyesClosed ? styles.eyeClosed : styles.eyeOpen} />
-        </View>
-        <View style={styles.nose} />
-        {hasBeard && <View style={[styles.beard, { backgroundColor: look.beardColor }]} />}
-      </View>
-      {/* Coat */}
-      <View style={[styles.coat, { backgroundColor: look.coatColor }]}>
-        <View style={styles.patch} />
-        <View style={styles.button} />
-        <View style={[styles.button, { top: 26 }]} />
-      </View>
-      {/* Legs + boots */}
-      <View style={styles.legs}>
-        <View style={styles.boot}>
-          <View style={[styles.toe, { backgroundColor: look.skinTone }]} />
-        </View>
-        <View style={styles.boot} />
-      </View>
-    </Animated.View>
-  );
-}
+// ---------------------------------------------------------------- the scene
 
 function HoboScene({
   sleeping,
@@ -254,20 +286,22 @@ function HoboScene({
 }: Props) {
   const breathe = useRef(new Animated.Value(0)).current;
   const zzz = useRef(new Animated.Value(0)).current;
-  const badgeFade = useRef(new Animated.Value(0)).current;
+
+  // Width comes from layout; until then assume a typical phone shape.
+  const [width, setWidth] = useState(Math.round(height * 1.2));
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0 && w !== width) setWidth(w);
+  };
+  const layout = useMemo(() => sceneLayout(width, height), [width, height]);
+  const { s, offX } = layout;
 
   const poseId: HoboPose = pose ?? (sleeping ? 'sleep' : 'sit');
   const poseDef: PoseDef = POSES[poseId];
-  const eyesClosed = poseDef.eyes === 'closed';
   const bodyMotion = useBodyMotion(poseDef.body);
   const poseImage = poseArt(poseId);
-
-  // Badge fades in/out when the pose changes (keeps the last emoji while fading out).
-  const lastBadge = useRef(poseDef.badge);
-  if (poseDef.badge) lastBadge.current = poseDef.badge;
-  useEffect(() => {
-    Animated.timing(badgeFade, { toValue: poseDef.badge ? 1 : 0, duration: 220, useNativeDriver: true }).start();
-  }, [poseDef.badge, badgeFade]);
+  // Which buddy this look belongs to (adds their monocle, tie...). Looks come straight from the buddy data.
+  const buddyId = useMemo(() => BUDDIES.find((b) => b.look === look)?.id ?? (look === DEFAULT_LOOK ? DEFAULT_BUDDY_ID : undefined), [look]);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -288,14 +322,11 @@ function HoboScene({
     return () => loop.stop();
   }, [poseId, zzz]);
 
-  const { sky, far } = skyColors(useHour());
-  const night = sky === '#2E3557';
-  const emoji = (slot: Slot) => (equipped[slot] ? findAnyDecor(equipped[slot]!)?.emoji : undefined);
-  const seat = equipped.seat ?? 'bench';
+  const time = timeOfDay(useHour());
 
   // Animated nodes built once (not on every render)
-  const bodyScale = useMemo(() => breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }), [breathe]);
-  const badgeScale = useMemo(() => badgeFade.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }), [badgeFade]);
+  const bodyScale = useMemo(() => breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] }), [breathe]);
+  const hoboTransform = useMemo(() => [...bodyMotion, { scaleY: bodyScale }], [bodyMotion, bodyScale]);
   const zzzStyle = useMemo(
     () => ({
       opacity: zzz.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
@@ -307,81 +338,84 @@ function HoboScene({
     [zzz],
   );
 
+  const frameW = FRAME.w * s;
+  const frameH = FRAME.h * s;
+  const k = BENCH_PLACEMENT.scale * s; // dp per character-frame unit
+
   return (
-    <View style={[styles.scene, { height, backgroundColor: sky }]}>
-      {/* Stars or sun */}
-      {night ? (
-        <Text style={[styles.sun, { fontSize: 28 }]}>🌙</Text>
-      ) : (
-        <View style={styles.sunCircle} />
-      )}
+    <View style={[styles.scene, { height }]} onLayout={onLayout}>
+      <SceneBackground time={time} s={s} offX={offX} />
 
-      {/* City skyline */}
-      <View style={styles.skyline}>
-        {[60, 95, 70, 120, 80, 105, 65].map((h, i) => (
-          <View key={i} style={{ width: 46, height: h, backgroundColor: far, marginHorizontal: 2, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />
-        ))}
-      </View>
+      {/* Behind the bench: shelter, extra, floor */}
+      <DecorAt id={equipped.shelter} box={layout.shelter} layout={layout} />
+      <DecorAt id={equipped.extra} box={layout.extra} layout={layout} />
+      <DecorAt id={equipped.floor} box={layout.floor} layout={layout} />
 
-      {/* Ground */}
-      <View style={[styles.ground, { backgroundColor: night ? '#4E5A3E' : '#8BAA6A' }]} />
-      <View style={[styles.path, { backgroundColor: night ? '#6E665A' : '#CDBB98' }]} />
+      <Seat id={equipped.seat ?? 'bench'} layout={layout} />
 
-      {/* Shelter (behind) */}
-      {emoji('shelter') && <Text style={styles.shelter}>{emoji('shelter')}</Text>}
-      {/* Light */}
-      {emoji('light') && <Text style={styles.light}>{emoji('light')}</Text>}
-      {/* Extra */}
-      {emoji('extra') && <Text style={styles.extra}>{emoji('extra')}</Text>}
-      {/* Floor */}
-      {emoji('floor') && <Text style={styles.floor}>{emoji('floor')}</Text>}
+      {/* The hobo: tap area = his body; the drawing hangs out of it to fill the frame */}
+      <Pressable
+        onPress={onPressHobo}
+        hitSlop={8}
+        accessibilityLabel="Hobo"
+        style={{
+          position: 'absolute',
+          left: offX + FRAME.x * s + HIT.x * k,
+          bottom: (BG_H - FRAME.y - FRAME.h) * s,
+          width: HIT.w * k,
+          height: HIT.h * k,
+        }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: -HIT.x * k,
+            bottom: 0,
+            width: frameW,
+            height: frameH,
+            transformOrigin: '50% 67%', // breathe and sway around the seat, so he stays on the bench
+            transform: hoboTransform,
+          }}
+        >
+          {poseImage ? (
+            <Image source={poseImage} style={{ width: frameW, height: frameH }} resizeMode="contain" />
+          ) : (
+            <HoboArt pose={poseId} look={look} buddyId={buddyId} width={frameW} />
+          )}
+        </Animated.View>
+      </Pressable>
 
-      {/* Seat */}
-      {seat === 'bench' ? (
-        <View style={styles.bench}>
-          <View style={styles.benchBack} />
-          <View style={styles.benchSeat} />
-          <View style={styles.benchLegs}>
-            <View style={styles.leg} />
-            <View style={styles.leg} />
-          </View>
-        </View>
-      ) : (
-        <Text style={styles.seatEmoji}>{emoji('seat')}</Text>
-      )}
-
-      {/* Placed props (behind the hobo so he stays tappable) */}
+      {/* In front: the light, then props */}
+      <DecorAt id={equipped.light} box={layout.light} layout={layout} />
       {placedProps?.map(({ anchor, prop }) => (
         <PlacedProp
           key={anchor}
-          anchor={anchor}
           prop={prop}
+          box={layout.anchors[anchor]}
+          layout={layout}
           anim={activeProp?.propId === prop.id ? activeProp.anim : 'none'}
           onPress={onPressProp}
         />
       ))}
 
-      {/* The hobo */}
-      <Pressable onPress={onPressHobo} style={styles.hoboWrap} hitSlop={20}>
-        <Animated.View style={{ alignItems: 'center', transform: bodyMotion }}>
-          {poseImage ? (
-            <Animated.Image source={poseImage} style={[styles.poseImage, { transform: [{ scaleY: bodyScale }] }]} resizeMode="contain" />
-          ) : (
-            <DrawnHobo look={look} eyesClosed={eyesClosed} bodyScale={bodyScale} />
-          )}
-          {/* Pose badge, by his hands */}
-          <Animated.View pointerEvents="none" style={[styles.badge, { opacity: badgeFade, transform: [{ scale: badgeScale }] }]}>
-            <Text style={styles.badgeText}>{lastBadge.current}</Text>
-          </Animated.View>
-        </Animated.View>
-      </Pressable>
-
-      {/* Zzz */}
-      {poseId === 'sleep' && <Animated.Text style={[styles.zzz, zzzStyle]}>Z z z</Animated.Text>}
+      {/* Zzz, from his head */}
+      {poseId === 'sleep' && (
+        <Animated.Text
+          pointerEvents="none"
+          style={[
+            styles.zzz,
+            { left: offX + (FRAME.x + 330 * BENCH_PLACEMENT.scale) * s, bottom: (BG_H - FRAME.y - 70 * BENCH_PLACEMENT.scale) * s, fontSize: Math.max(14, 64 * s) },
+            zzzStyle,
+          ]}
+        >
+          Z z z
+        </Animated.Text>
+      )}
 
       {/* Speech bubble */}
       {!!speech && (
-        <View style={styles.bubble}>
+        <View style={styles.bubble} pointerEvents="none">
           <Text style={styles.bubbleText}>{speech}</Text>
           <View style={styles.bubbleTail} />
         </View>
@@ -394,57 +428,11 @@ function HoboScene({
 export default memo(HoboScene);
 
 const styles = StyleSheet.create({
-  scene: { width: '100%', borderRadius: 24, overflow: 'hidden' },
-  sun: { position: 'absolute', top: 18, right: 24 },
-  sunCircle: { position: 'absolute', top: 20, right: 28, width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFE38A' },
-  skyline: { position: 'absolute', bottom: 80, left: -10, right: -10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
-  ground: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 84 },
-  path: { position: 'absolute', left: 0, right: 0, bottom: 20, height: 22, opacity: 0.8 },
-  shelter: { position: 'absolute', bottom: 60, left: 14, fontSize: 84 },
-  light: { position: 'absolute', bottom: 34, right: 26, fontSize: 40 },
-  extra: { position: 'absolute', bottom: 92, right: 58, fontSize: 36 },
-  floor: { position: 'absolute', bottom: 8, alignSelf: 'center', fontSize: 40, opacity: 0.9 },
-  seatEmoji: { position: 'absolute', bottom: 22, alignSelf: 'center', fontSize: 96 },
-
-  bench: { position: 'absolute', bottom: 26, alignSelf: 'center', width: 170, alignItems: 'center' },
-  benchBack: { width: 170, height: 14, backgroundColor: '#8A5A36', borderRadius: 4, marginBottom: 26 },
-  benchSeat: { width: 180, height: 12, backgroundColor: '#9C6840', borderRadius: 4 },
-  benchLegs: { width: 150, flexDirection: 'row', justifyContent: 'space-between' },
-  leg: { width: 8, height: 24, backgroundColor: '#3D3530' },
-
-  hoboWrap: { position: 'absolute', bottom: 52, alignSelf: 'center', alignItems: 'center' },
-  beanie: { width: 46, height: 22, borderTopLeftRadius: 23, borderTopRightRadius: 23, marginBottom: -4, zIndex: 2, alignItems: 'center' },
-  hatWrap: { alignItems: 'center', marginBottom: -4, zIndex: 2 },
-  topCrown: { width: 34, height: 30, borderTopLeftRadius: 4, borderTopRightRadius: 4, justifyContent: 'flex-end' },
-  topBand: { height: 5, backgroundColor: 'rgba(255,255,255,0.35)', marginBottom: 3 },
-  topBrim: { width: 58, height: 6, borderRadius: 3 },
-  capDome: { width: 48, height: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  capVisor: { width: 26, height: 6, borderRadius: 3, alignSelf: 'flex-end', marginRight: -12, marginTop: -3 },
-  hair: { width: 58, height: 26, borderRadius: 13, marginBottom: -12, zIndex: 0 },
-  pompom: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#F1E4C8', marginTop: -6 },
-  head: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#E9B98F', alignItems: 'center', zIndex: 1 },
-  eyes: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  eyeOpen: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#2A211A' },
-  eyeClosed: { width: 10, height: 3, borderRadius: 2, backgroundColor: '#2A211A', marginTop: 2 },
-  nose: { width: 12, height: 10, borderRadius: 6, backgroundColor: '#D9705A', marginTop: 2, zIndex: 2 },
-  beard: { position: 'absolute', bottom: -14, width: 46, height: 34, borderBottomLeftRadius: 23, borderBottomRightRadius: 23, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: '#9A9184' },
-  coat: { width: 74, height: 56, backgroundColor: '#6B5440', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, marginTop: -2, alignItems: 'center' },
-  patch: { position: 'absolute', left: 8, top: 22, width: 14, height: 14, backgroundColor: '#8FA05E', transform: [{ rotate: '12deg' }] },
-  button: { position: 'absolute', top: 14, width: 6, height: 6, borderRadius: 3, backgroundColor: '#2F241B' },
-  legs: { flexDirection: 'row', gap: 10, marginTop: -2 },
-  boot: { width: 22, height: 18, backgroundColor: '#2F2A26', borderRadius: 6 },
-  toe: { position: 'absolute', right: -1, top: 4, width: 6, height: 6, borderRadius: 3, backgroundColor: '#E9B98F' },
-
-  prop: { position: 'absolute', width: PROP_SIZE, height: PROP_SIZE, alignItems: 'center', justifyContent: 'center' },
-  propEmoji: { fontSize: 32 },
-  propImage: { width: PROP_SIZE, height: PROP_SIZE },
-  propGlow: { position: 'absolute', width: PROP_SIZE + 8, height: PROP_SIZE + 8, borderRadius: (PROP_SIZE + 8) / 2, backgroundColor: '#FFE38A' },
-  poseImage: { width: 160, height: 200 },
-  badge: { position: 'absolute', bottom: 18, right: -26, width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 20 },
-
-  zzz: { position: 'absolute', bottom: 170, left: '58%', fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-  bubble: { position: 'absolute', top: 14, left: 14, right: 80, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 10 },
+  scene: { width: '100%', borderRadius: 24, overflow: 'hidden', backgroundColor: '#BFE0EE' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  propGlow: { position: 'absolute', backgroundColor: '#FFE38A' },
+  zzz: { position: 'absolute', fontWeight: '800', color: '#FFFFFF', textShadowColor: 'rgba(59,47,37,0.45)', textShadowRadius: 3 },
+  bubble: { position: 'absolute', top: 12, left: 12, right: 72, backgroundColor: '#FFF8EC', borderRadius: 14, padding: 10, borderWidth: 2, borderColor: '#3B2F25' },
   bubbleText: { color: '#3B2F25', fontSize: 14, fontWeight: '600' },
-  bubbleTail: { position: 'absolute', bottom: -8, left: '55%', width: 16, height: 16, backgroundColor: '#FFFFFF', transform: [{ rotate: '45deg' }] },
+  bubbleTail: { position: 'absolute', bottom: -9, left: '55%', width: 16, height: 16, backgroundColor: '#FFF8EC', borderRightWidth: 2, borderBottomWidth: 2, borderColor: '#3B2F25', transform: [{ rotate: '45deg' }] },
 });

@@ -4,7 +4,7 @@
 
 import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { SvgArt } from './SvgArt';
 import { findMysteryBox } from '../data/mystery';
 import { findProp } from '../data/props';
 import { findAnyDecor } from '../state/decor';
@@ -37,22 +37,17 @@ function Fallback({ emoji, width, height, label }: { emoji?: string; width: numb
   );
 }
 
-/** Park background (sky, skyline, trees, lamp, grass, path). Fills its parent, cropping the sides/top. */
-export const Background = memo(function Background({
-  time,
-  width = '100%',
-  height = '100%',
-}: {
-  time: TimeOfDay;
-  width?: number | string;
-  height?: number | string;
-}) {
-  return <SvgXml xml={BACKGROUND_SVG[time]} width={width} height={height} preserveAspectRatio="xMidYMax slice" />;
+/**
+ * Park background (sky, skyline, trees, lamp, grass, path), drawn at `width`.
+ * Height follows the 1200 x 880 art; HoboScene crops it by placing it in a smaller, overflow-hidden box.
+ */
+export const Background = memo(function Background({ time, width }: { time: TimeOfDay; width: number }) {
+  return <SvgArt xml={BACKGROUND_SVG[time]} width={width} height={(width * 880) / 1200} />;
 });
 
 /** The park bench, in the shared 480x600 character frame (seat top at y≈400). */
 export const Bench = memo(function Bench({ width = 240 }: { width?: number }) {
-  return <SvgXml xml={BENCH_SVG} width={width} height={(width * 600) / 480} />;
+  return <SvgArt xml={BENCH_SVG} width={width} height={(width * 600) / 480} />;
 });
 
 /**
@@ -67,7 +62,7 @@ export const DecorArt = memo(function DecorArt({ id, size = 64 }: { id: string; 
     const d = findAnyDecor(id);
     return <Fallback emoji={d?.emoji} width={width} height={size} label={d?.name} />;
   }
-  return <SvgXml xml={xml} width={width} height={size} />;
+  return <SvgArt xml={xml} width={width} height={size} />;
 });
 
 /** An interactive prop; `active` = the "in use" drawing (music notes, steam, flames...). */
@@ -77,7 +72,7 @@ export const PropArt = memo(function PropArt({ id, active = false, size = 48 }: 
     const p = findProp(id);
     return <Fallback emoji={p?.emoji} width={size} height={size} label={p?.name} />;
   }
-  return <SvgXml xml={active ? art.active : art.idle} width={size} height={size} />;
+  return <SvgArt xml={active ? art.active : art.idle} width={size} height={size} />;
 });
 
 /** A mystery box (closed). */
@@ -87,7 +82,7 @@ export const MysteryArt = memo(function MysteryArt({ id, size = 64 }: { id: stri
     const b = findMysteryBox(id);
     return <Fallback emoji={b?.emoji} width={size} height={size} label={b?.name} />;
   }
-  return <SvgXml xml={xml} width={size} height={size} />;
+  return <SvgArt xml={xml} width={size} height={size} />;
 });
 
 const styles = StyleSheet.create({

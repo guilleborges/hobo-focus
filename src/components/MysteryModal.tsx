@@ -3,6 +3,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { DecorArt, MysteryArt } from '../art/SceneArt';
 import { RARITY_COLORS, findGift } from '../data/catalog';
 import { MysteryBox, MysteryResult } from '../data/mystery';
 import { activePronouns } from '../state/buddy';
@@ -17,6 +18,7 @@ interface Props {
 }
 
 const SHAKE_MS = 90;
+const ART_SIZE = 120;
 
 export default function MysteryModal({ box, result, onClose }: Props) {
   const { state } = useStore();
@@ -38,6 +40,7 @@ export default function MysteryModal({ box, result, onClose }: Props) {
   const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] });
 
   let emoji = '❔';
+  let decorId: string | null = null; // decor prizes show their drawing; gifts and caps stay emoji
   let title = '';
   let line = '';
   let color: string = C.ink;
@@ -50,6 +53,7 @@ export default function MysteryModal({ box, result, onClose }: Props) {
   } else if (result.kind === 'decor') {
     const d = findAnyDecor(result.decorId);
     emoji = d?.emoji ?? '❔';
+    decorId = result.decorId;
     title = d?.name ?? 'Some decor';
     line = 'New decor! Already on display at the Spot.';
   } else {
@@ -67,10 +71,18 @@ export default function MysteryModal({ box, result, onClose }: Props) {
         <View style={styles.card}>
           <Text style={styles.header}>{box.name}</Text>
           {!open ? (
-            <Animated.Text style={[styles.big, { transform: [{ rotate }] }]}>{box.emoji}</Animated.Text>
+            <Animated.View style={[styles.artBox, { transform: [{ rotate }] }]}>
+              <MysteryArt id={box.id} size={ART_SIZE} />
+            </Animated.View>
           ) : (
             <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
-              <Text style={styles.big}>{emoji}</Text>
+              {decorId ? (
+                <View style={styles.artBox}>
+                  <DecorArt id={decorId} size={ART_SIZE} />
+                </View>
+              ) : (
+                <Text style={styles.big}>{emoji}</Text>
+              )}
               <Text style={[styles.title, { color }]}>{title}</Text>
               <Text style={styles.line}>{line}</Text>
             </Animated.View>
@@ -88,6 +100,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   header: { fontSize: 20, fontWeight: '800', color: C.ink },
+  artBox: { marginVertical: 10, alignItems: 'center', justifyContent: 'center' },
   big: { fontSize: 84, marginVertical: 14, textAlign: 'center' },
   title: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   line: { color: C.inkSoft, textAlign: 'center', marginTop: 6 },

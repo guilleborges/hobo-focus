@@ -428,12 +428,17 @@ describe('art fallback', () => {
     for (const k of Object.keys(POSE_ART)) delete POSE_ART[k as HoboPose];
   });
 
-  it('uses the emoji when there is no image', () => {
+  it('uses the SVG drawing when there is no image (every prop has one)', () => {
     for (const p of PROPS) {
-      expect(propVisual(p)).toEqual({ kind: 'emoji', emoji: p.emoji });
-      expect(propVisual(p, true)).toEqual({ kind: 'emoji', emoji: p.emoji });
+      expect(propVisual(p)).toEqual({ kind: 'svg', id: p.id, active: false });
+      expect(propVisual(p, true)).toEqual({ kind: 'svg', id: p.id, active: true });
     }
     expect(poseArt('read')).toBeUndefined();
+  });
+
+  it('falls back to the emoji when a prop has no drawing', () => {
+    const made = { ...findProp('harmonica')!, id: 'no_art_yet' };
+    expect(propVisual(made)).toEqual({ kind: 'emoji', emoji: made.emoji });
   });
 
   it('uses the image when added: active frame first, then idle frame', () => {

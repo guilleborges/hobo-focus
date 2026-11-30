@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
+import { DecorArt, MysteryArt, PropArt } from '../art/SceneArt';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
 import { MAX_PLACED_PROPS, PROPS, findProp } from '../data/props';
@@ -169,7 +170,7 @@ export default function ShopScreen() {
             style={({ pressed }) => [styles.box, pressed && { opacity: 0.8 }, state.caps < box.price && { opacity: 0.5 }]}
             onPress={() => openBox(box)}
           >
-            <Text style={styles.boxEmoji}>{box.emoji}</Text>
+            <MysteryArt id={box.id} size={64} />
             <Text style={styles.name}>{box.name}</Text>
             <Text style={styles.boxBlurb}>{box.blurb}</Text>
             <Text style={styles.boxPrice}>{box.price} 🧢</Text>
@@ -197,7 +198,9 @@ export default function ShopScreen() {
         const limited = isSeasonal(d);
         return (
           <View key={d.id} style={[styles.card, limited && styles.cardLimited]}>
-            <Text style={styles.emoji}>{d.emoji}</Text>
+            <View style={styles.art}>
+              <DecorArt id={d.id} size={d.slot === 'seat' ? 60 : 52} />
+            </View>
             <View style={{ flex: 1 }}>
               {limited && (
                 <View style={styles.badge}>
@@ -245,7 +248,9 @@ export default function ShopScreen() {
             onPress={() => !usable && !focusing && setClub(prop)}
             accessibilityLabel={`${prop.name}${usable ? '' : ', Pro'}`}
           >
-            <Text style={styles.emoji}>{prop.emoji}</Text>
+            <View style={styles.art}>
+              <PropArt id={prop.id} size={52} />
+            </View>
             <View style={{ flex: 1 }}>
               {anchor && usable && !overLimit && (
                 <View style={[styles.badge, { backgroundColor: C.green }]}>
@@ -372,7 +377,6 @@ const styles = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 18, marginBottom: 8 },
   boxRow: { flexDirection: 'row', gap: 10 },
   box: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, alignItems: 'center', ...shadow },
-  boxEmoji: { fontSize: 40 },
   boxBlurb: { fontSize: 12, color: C.inkSoft, textAlign: 'center', marginTop: 2 },
   boxPrice: { marginTop: 8, fontWeight: '800', color: C.accentDark },
   season: { marginTop: 16, color: C.accentDark, fontWeight: '700', textAlign: 'center' },
@@ -385,7 +389,7 @@ const styles = StyleSheet.create({
   badge: { alignSelf: 'flex-start', backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginBottom: 4 },
   badgeText: { color: '#fff', fontWeight: '800', fontSize: 11 },
   leaves: { fontSize: 12, color: C.accentDark, fontWeight: '700', marginTop: 4 },
-  emoji: { fontSize: 40 },
+  art: { width: 56, height: 56, borderRadius: 12, backgroundColor: '#F1E6D2', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },
   btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, minWidth: 78, alignItems: 'center' },

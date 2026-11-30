@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import HoboArt from '../art/HoboArt';
 import HoboScene from '../components/HoboScene';
 import ScreenHeader from '../components/ScreenHeader';
 import { BUDDIES, Buddy, DEFAULT_BUDDY_ID } from '../data/buddies';
@@ -10,6 +11,8 @@ import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { C, shadow } from '../theme';
+
+const PORTRAIT_ART_W = 120;
 
 export default function BuddiesScreen() {
   const { state, dispatch } = useStore();
@@ -55,7 +58,12 @@ export default function BuddiesScreen() {
         const onBench = current.id === b.id;
         return (
           <Pressable key={b.id} style={[styles.card, previewId === b.id && styles.cardOn]} onPress={() => setPreviewId(b.id)}>
-            <Text style={styles.emoji}>{b.look.emoji}</Text>
+            {/* Head and shoulders, cropped from the sitting pose */}
+            <View style={styles.portrait}>
+              <View style={styles.portraitArt}>
+                <HoboArt pose="sit" look={b.look} buddyId={b.id} width={PORTRAIT_ART_W} />
+              </View>
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{nameOf(b)}</Text>
               <Text style={styles.blurb}>{b.personality}</Text>
@@ -84,7 +92,9 @@ const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginTop: 10, gap: 12, borderWidth: 2, borderColor: 'transparent', ...shadow },
   cardOn: { borderColor: C.accent },
-  emoji: { fontSize: 36 },
+  portrait: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#DCEBEF', overflow: 'hidden' },
+  // The 480x600 art drawn 2x the portrait width, shifted so the head (x 120-360, y 20-260) fills the circle.
+  portraitArt: { position: 'absolute', left: -(120 * PORTRAIT_ART_W) / 480, top: -(14 * PORTRAIT_ART_W) / 480 },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },
   btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10, minWidth: 84, alignItems: 'center' },
