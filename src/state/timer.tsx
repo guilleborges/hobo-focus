@@ -34,6 +34,7 @@ export interface Reward {
   caps: number;
   minutes: number;
   reason?: string;
+  taskId?: string; // the task this session was for (lets the pop-up offer "Mark task done")
 }
 
 interface TimerApi {
@@ -67,6 +68,14 @@ function wantedNotif(s: State) {
   if (s.settings.strict)
     return { key, date: a.endsAt, title: `${name} is waiting!`, body: "Time's up. He's guarding your loot on the bench. Come collect it." };
   return { key, date: a.endsAt, title: `${name} has awoken.`, body: 'He found something for you.' };
+}
+
+/** The Bench "Working on" choice, checked against tasks/tags that still exist. A task brings its tag. */
+function workingOn(s: State): { taskId?: string; tagId?: string } {
+  const task = s.tasks.find((x) => x.id === s.focusOn.taskId && !x.done);
+  const tagId = task ? task.tagId : s.focusOn.tagId;
+  const tag = s.tags.find((x) => x.id === tagId);
+  return { ...(task ? { taskId: task.id } : {}), ...(tag ? { tagId: tag.id } : {}) };
 }
 
 function breakInfo(s: State) {
@@ -134,7 +143,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
       const item = success ? rollGift(minutes) : rollTrash();
       act({ type: 'FINISH_FOCUS', success, itemId: item.id, caps, minutes });
-      setReward({ success, item, caps, minutes, reason });
+      setReward({ success, item, caps, minutes, reason, taskId: a.taskId });
       if (!success) playSfx('session_fail');
       else if (!a.timeUp) playSfx('session_complete'); // (time-up already played it)
       Haptics.notificationAsync(
@@ -148,11 +157,12 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     const s = stateRef.current;
     if (s.active) return;
     const t = Date.now();
+    const link = workingOn(s);
     if (s.settings.timerMode === 'countup') {
-      act({ type: 'START', timer: { kind: 'focus', mode: 'countup', startedAt: t, endsAt: t + MAX_MS, minutes: 0 } });
+      act({ type: 'START', timer: { kind: 'focus', mode: 'countup', startedAt: t, endsAt: t + MAX_MS, minutes: 0, ...link } });
     } else {
       const minutes = s.settings.focusMin;
-      act({ type: 'START', timer: { kind: 'focus', startedAt: t, endsAt: t + minutes * 60_000, minutes } });
+      act({ type: 'START', timer: { kind: 'focus', startedAt: t, endsAt: t + minutes * 60_000, minutes, ...link } });
     }
     setNow(t);
     playSfx('session_start');

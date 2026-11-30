@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { playSfx } from '../sound/sfx';
 import { RARITY_COLORS } from '../data/catalog';
 import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { useStore } from '../state/store';
@@ -10,9 +11,16 @@ import { C } from '../theme';
 
 export default function RewardModal() {
   const { reward, dismissReward, takeBreak, nextBreakMin } = useTimer();
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
   if (!reward) return null;
   const { item, success, caps, minutes, reason } = reward;
+  // The task this session was for (if it still exists)
+  const task = reward.taskId ? state.tasks.find((t) => t.id === reward.taskId) : undefined;
+  const markDone = () => {
+    if (!task || task.done) return;
+    playSfx('task_done');
+    dispatch({ type: 'TOGGLE_TASK', id: task.id, at: Date.now() });
+  };
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={dismissReward}>
@@ -31,6 +39,13 @@ export default function RewardModal() {
 
           {success ? (
             <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
+              {task && (
+                <Pressable style={[styles.btnTask, task.done && { opacity: 0.6 }]} onPress={markDone} disabled={task.done}>
+                  <Text style={styles.btnTaskText} numberOfLines={1}>
+                    {task.done ? `✓ "${task.title}" done` : `Mark "${task.title}" done`}
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 style={styles.btn}
                 onPress={takeBreak}
@@ -65,6 +80,8 @@ const styles = StyleSheet.create({
   caps: { marginTop: 10, fontWeight: '800', color: C.cap, fontSize: 16 },
   btn: { backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnTask: { padding: 12, borderRadius: 16, alignItems: 'center', borderWidth: 2, borderColor: C.green },
+  btnTaskText: { color: C.green, fontWeight: '800', fontSize: 15 },
   btnGhost: { padding: 12, alignItems: 'center' },
   btnGhostText: { color: C.inkSoft, fontWeight: '700' },
 });

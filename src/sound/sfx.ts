@@ -14,7 +14,9 @@ export type SfxEvent =
   | 'tick_last_10s'
   | 'break_end'
   | 'mystery_box_open'
-  | 'letter_arrived';
+  | 'letter_arrived'
+  | 'task_done'
+  | 'tag_created';
 
 // Mirrors settings.sfx. The store keeps it in sync (see StoreProvider).
 // Starts as true so calls made before the save data loads are safe.

@@ -17,3 +17,6 @@ export const shadow = {
   shadowOffset: { width: 0, height: 2 },
   elevation: 2,
 };
+
+// Tag colors for Tasks (8, from docs/style-guide.md). All readable with white text.
+export const TAG_COLORS = ['#D9663B', '#C9A227', '#6B8F5E', '#4F9A94', '#3F7CC4', '#7D5BA6', '#C25B7A', '#8A6E52'];

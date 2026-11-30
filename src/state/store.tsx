@@ -6,6 +6,9 @@ import React, { createContext, useContext, useEffect, useReducer, useRef } from 
 import { Slot, findDecor, findGift } from '../data/catalog';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { setSfxEnabled } from '../sound/sfx';
+import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
+
+export type { SubTask, Tag, Task } from '../tasks/logic';
 
 export interface Session {
   id: string;
@@ -13,6 +16,8 @@ export interface Session {
   minutes: number;
   success: boolean;
   itemId: string;
+  taskId?: string; // what the user was working on (optional)
+  tagId?: string;
 }
 
 export interface ActiveTimer {
@@ -29,6 +34,8 @@ export interface ActiveTimer {
   timeUp: boolean; // countdown hit zero, waiting for "Collect" or "Keep going"
   keepGoing: boolean; // overtime after a finished countdown
   long: boolean; // long break
+  taskId?: string; // "Working on" picked on the Bench when this focus started
+  tagId?: string;
 }
 
 /** What you pass to START. Missing fields get safe defaults. */
@@ -62,11 +69,14 @@ export interface State {
   cycle: number; // successful focus sessions in a row (for long breaks)
   notifAsked: boolean; // we already explained + asked for notification permission
   notif: { id: string; key: string } | null; // the notification scheduled right now
+  tasks: Task[];
+  tags: Tag[];
+  focusOn: { taskId: string | null; tagId: string | null }; // Bench "Working on" choice
 }
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -95,6 +105,9 @@ export const initialState: State = {
   cycle: 0,
   notifAsked: false,
   notif: null,
+  tasks: [],
+  tags: [],
+  focusOn: { taskId: null, tagId: null },
 };
 
 /** Fills in missing timer fields (Phase 1 timers had only kind/startedAt/endsAt/minutes). */
@@ -113,6 +126,24 @@ export function fillActive(t: NewTimer): ActiveTimer {
 }
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** Fills missing fields of a saved task (or returns null if it's garbage). */
+function cleanTask(t: unknown): Task | null {
+  if (!isObj(t) || !str(t.id) || typeof t.title !== 'string') return null;
+  return {
+    id: t.id,
+    title: t.title,
+    tagId: str(t.tagId),
+    due: str(t.due),
+    subtasks: Array.isArray(t.subtasks) ? t.subtasks.filter((x: unknown) => isObj(x) && str(x.id)) : [],
+    repeat: t.repeat === 'daily' || t.repeat === 'weekly' ? t.repeat : 'none',
+    done: !!t.done,
+    doneAt: typeof t.doneAt === 'number' ? t.doneAt : null,
+    createdAt: typeof t.createdAt === 'number' ? t.createdAt : 0,
+    ...(str(t.nextId) ? { nextId: t.nextId } : {}),
+  };
+}
 
 /**
  * Turns whatever was saved on the phone (any old version, or garbage) into a full, valid State.
@@ -134,6 +165,12 @@ export function migrate(raw: unknown): State {
   // Version 1 -> 2: timers get pause / mode fields.
   s.active = isObj(r.active) && typeof r.active.startedAt === 'number' ? fillActive(r.active as NewTimer) : null;
 
+  // Version 2 -> 3: tasks, tags and the Bench "Working on" choice.
+  s.tasks = Array.isArray(r.tasks) ? (r.tasks.map(cleanTask).filter(Boolean) as Task[]) : [];
+  s.tags = Array.isArray(r.tags) ? r.tags.filter((t: unknown) => isObj(t) && str(t.id) && typeof t.name === 'string') : [];
+  const f = isObj(r.focusOn) ? r.focusOn : {};
+  s.focusOn = { taskId: str(f.taskId), tagId: str(f.tagId) };
+
   s.schemaVersion = SCHEMA_VERSION;
   return s;
 }
@@ -154,7 +191,26 @@ type Action =
   | { type: 'EQUIP'; slot: Slot; decorId: string | null }
   | { type: 'SETTINGS'; settings: Partial<Settings> }
   | { type: 'RENAME'; name: string }
-  | { type: 'RESET' };
+  | { type: 'RESET' }
+  // Tasks and tags
+  | { type: 'ADD_TASK'; task: Task }
+  | { type: 'UPDATE_TASK'; id: string; changes: Partial<Omit<Task, 'id'>> }
+  | { type: 'TOGGLE_TASK'; id: string; at: number } // done <-> not done
+  | { type: 'DELETE_TASK'; id: string }
+  | { type: 'POSTPONE_TASK'; id: string; at: number } // due date = tomorrow
+  | { type: 'TOGGLE_SUBTASK'; taskId: string; subId: string }
+  | { type: 'ADD_TAG'; tag: Tag }
+  | { type: 'UPDATE_TAG'; id: string; name?: string; color?: string }
+  | { type: 'DELETE_TAG'; id: string }
+  | { type: 'SET_FOCUS_ON'; taskId: string | null; tagId: string | null };
+
+export type StoreAction = Action;
+
+/** Applies `fn` to one task. */
+const mapTask = (state: State, id: string, fn: (t: Task) => Task): State => ({
+  ...state,
+  tasks: state.tasks.map((t) => (t.id === id ? fn(t) : t)),
+});
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -200,6 +256,8 @@ export function reducer(state: State, action: Action): State {
         minutes: Math.max(0, action.minutes ?? fallback),
         success: action.success,
         itemId: action.itemId,
+        ...(a.taskId ? { taskId: a.taskId } : {}),
+        ...(a.tagId ? { tagId: a.tagId } : {}),
       };
       return {
         ...state,
@@ -246,6 +304,97 @@ export function reducer(state: State, action: Action): State {
       return { ...state, hoboName: action.name };
     case 'RESET':
       return { ...initialState, loaded: true };
+
+    // ---- Tasks ----
+    case 'ADD_TASK': {
+      const title = action.task.title.trim().slice(0, TASK_TITLE_MAX);
+      if (!title) return state; // empty title can't be saved
+      return { ...state, tasks: [{ ...action.task, title }, ...state.tasks] };
+    }
+    case 'UPDATE_TASK': {
+      const changes = { ...action.changes };
+      if (changes.title !== undefined) {
+        changes.title = changes.title.trim().slice(0, TASK_TITLE_MAX);
+        if (!changes.title) return state;
+      }
+      return mapTask(state, action.id, (t) => ({ ...t, ...changes }));
+    }
+    case 'TOGGLE_TASK': {
+      const task = state.tasks.find((t) => t.id === action.id);
+      if (!task) return state;
+      if (task.done) {
+        // Undo: also remove the next copy of a repeating task, if it wasn't touched yet
+        const copy = state.tasks.find((t) => t.id === task.nextId);
+        const removeCopy = copy && !copy.done;
+        return {
+          ...state,
+          tasks: state.tasks
+            .filter((t) => !(removeCopy && t.id === copy.id))
+            .map((t) => (t.id === task.id ? { ...t, done: false, doneAt: null, nextId: removeCopy ? undefined : t.nextId } : t)),
+        };
+      }
+      // Mark done. A repeating task makes a fresh copy with the next due date.
+      const today = dayKey(action.at);
+      const next = nextDue(task, today);
+      const nextTask: Task | null =
+        next && !task.nextId
+          ? {
+              ...task,
+              id: `${task.id}~${action.at}`,
+              due: next,
+              subtasks: task.subtasks.map((st) => ({ ...st, done: false })),
+              done: false,
+              doneAt: null,
+              createdAt: action.at,
+              nextId: undefined,
+            }
+          : null;
+      const tasks = state.tasks.map((t) =>
+        t.id === task.id ? { ...t, done: true, doneAt: action.at, nextId: nextTask ? nextTask.id : t.nextId } : t,
+      );
+      // The Bench stops pointing at a finished task (the tag stays)
+      const focusOn = state.focusOn.taskId === task.id ? { ...state.focusOn, taskId: null } : state.focusOn;
+      return { ...state, focusOn, tasks: nextTask ? [nextTask, ...tasks] : tasks };
+    }
+    case 'DELETE_TASK': {
+      // Sessions keep their taskId; stats show them as "Deleted task".
+      const focusOn = state.focusOn.taskId === action.id ? { ...state.focusOn, taskId: null } : state.focusOn;
+      return { ...state, focusOn, tasks: state.tasks.filter((t) => t.id !== action.id) };
+    }
+    case 'POSTPONE_TASK':
+      return mapTask(state, action.id, (t) => ({ ...t, due: addDays(dayKey(action.at), 1) }));
+    case 'TOGGLE_SUBTASK':
+      return mapTask(state, action.taskId, (t) => ({
+        ...t,
+        subtasks: t.subtasks.map((st: SubTask) => (st.id === action.subId ? { ...st, done: !st.done } : st)),
+      }));
+
+    // ---- Tags ----
+    case 'ADD_TAG': {
+      const name = action.tag.name.trim().slice(0, 24);
+      if (!name) return state;
+      return { ...state, tags: [...state.tags, { ...action.tag, name }] };
+    }
+    case 'UPDATE_TAG': {
+      const name = action.name?.trim().slice(0, 24);
+      return {
+        ...state,
+        tags: state.tags.map((t) =>
+          t.id === action.id ? { ...t, ...(name ? { name } : {}), ...(action.color ? { color: action.color } : {}) } : t,
+        ),
+      };
+    }
+    case 'DELETE_TAG':
+      // Tasks lose the tag; old sessions keep the id and show as "Untagged" in stats.
+      return {
+        ...state,
+        tags: state.tags.filter((t) => t.id !== action.id),
+        tasks: state.tasks.map((t) => (t.tagId === action.id ? { ...t, tagId: null } : t)),
+        focusOn: state.focusOn.tagId === action.id ? { ...state.focusOn, tagId: null } : state.focusOn,
+      };
+    case 'SET_FOCUS_ON':
+      if (state.active?.kind === 'focus') return state; // locked while focusing
+      return { ...state, focusOn: { taskId: action.taskId, tagId: action.tagId } };
   }
 }
 

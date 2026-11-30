@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
+import WorkingOnPicker from '../components/WorkingOnPicker';
 import { BREAK_LINES, FOCUS_LINES, IDLE_LINES, pickLine } from '../data/quotes';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
@@ -86,6 +87,8 @@ export default function FocusScreen() {
           Session {(state.cycle % n) + 1} of {n}
         </Text>
       )}
+      {/* What this session is for (pick before starting; locked while focusing) */}
+      {(!active || focusing) && <WorkingOnPicker />}
       {t.pauseLeftMs !== null && <Text style={styles.pauseLeft}>Paused. Back in {fmt(t.pauseLeftMs)} or he loses the bench.</Text>}
 
       {!active && (

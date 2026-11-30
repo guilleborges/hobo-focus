@@ -1,75 +1,38 @@
-// Hustle Log: simple stats + settings.
+// Hustle Log: stats by Day / Week / Month / Year, tag breakdown and the session list.
+// The math lives in src/stats/aggregate.ts. Settings open from the gear button.
 
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { findGift } from '../data/catalog';
-import { PAUSE_MIN_RANGE } from '../data/tuning';
-import { hasPermission } from '../state/notify';
-import { Settings, useStore } from '../state/store';
+import { useStore } from '../state/store';
+import { Period, aggregate, isCurrentPeriod, periodTitle, sessionsInPeriod, shiftAnchor, streakDays } from '../stats/aggregate';
 import { C, shadow } from '../theme';
 
-const dayKey = (t: number) => new Date(t).toDateString();
-
-function streakDays(times: number[]) {
-  const days = new Set(times.map(dayKey));
-  let streak = 0;
-  const d = new Date();
-  if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1); // today not done yet: count from yesterday
-  while (days.has(d.toDateString())) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
-  return streak;
-}
-
-// Small helpers for the settings card
-type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
-type BoolKey = 'strict' | 'autoStartBreaks' | 'autoStartFocus' | 'notifications';
+const PERIODS: { id: Period; label: string }[] = [
+  { id: 'day', label: 'Day' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'year', label: 'Year' },
+];
+const LIST_MAX = 50; // sessions shown in the list (the rest are summarized)
+const NO_TAG = '#B9AC98';
 
 export default function LogScreen() {
-  const { state, dispatch } = useStore();
-  const [name, setName] = useState(state.hoboName);
-  const [notifAllowed, setNotifAllowed] = useState(true);
-  const set = (settings: Partial<Settings>) => dispatch({ type: 'SETTINGS', settings });
+  const { state } = useStore();
+  const [period, setPeriod] = useState<Period>('week');
+  const [anchor, setAnchor] = useState(() => Date.now()); // any moment inside the shown period
+  const now = Date.now();
+  const atLatest = isCurrentPeriod(period, anchor, now) || anchor > now;
 
-  // Show a hint if notifications are blocked in the phone settings
-  useEffect(() => {
-    hasPermission().then(setNotifAllowed);
-  }, [state.notifAsked]);
-
-  const Chips = ({ label, k, options, unit = ' min' }: { label: string; k: NumKey; options: number[]; unit?: string }) => (
-    <>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.chips}>
-        {options.map((m) => (
-          <Pressable key={m} style={[styles.chip, state.settings[k] === m && styles.chipOn]} onPress={() => set({ [k]: m })}>
-            <Text style={[styles.chipText, state.settings[k] === m && { color: '#fff' }]}>
-              {m}
-              {unit}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </>
+  const tagsById = useMemo(() => new Map(state.tags.map((t) => [t.id, t])), [state.tags]);
+  const stats = useMemo(
+    () => aggregate(state.sessions, period, anchor, state.tags.map((t) => t.id)),
+    [state.sessions, state.tags, period, anchor],
   );
-
-  const Toggle = ({ label, k, hint }: { label: string; k: BoolKey; hint: string }) => (
-    <View style={styles.switchRow}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.muted}>{hint}</Text>
-      </View>
-      <Switch value={state.settings[k]} onValueChange={(v) => set({ [k]: v })} trackColor={{ true: C.accent, false: C.line }} />
-    </View>
-  );
-
-  const pauseOptions = [1, 3, 5, 10].filter((m) => m >= PAUSE_MIN_RANGE.min && m <= PAUSE_MIN_RANGE.max);
-  const wins = state.sessions.filter((s) => s.success);
-  const today = wins.filter((s) => dayKey(s.startedAt) === dayKey(Date.now()));
-  const weekAgo = Date.now() - 7 * 86400000;
-  const week = wins.filter((s) => s.startedAt > weekAgo);
-  const sum = (arr: typeof wins) => arr.reduce((t, s) => t + s.minutes, 0);
-  const rate = state.sessions.length ? Math.round((wins.length / state.sessions.length) * 100) : 0;
+  const list = useMemo(() => sessionsInPeriod(state.sessions, period, anchor), [state.sessions, period, anchor]);
+  const max = Math.max(1, ...stats.bars.map((b) => b.minutes));
+  const empty = stats.successCount + stats.failCount === 0;
 
   const Stat = ({ label, value }: { label: string; value: string }) => (
     <View style={styles.stat}>
@@ -80,26 +43,127 @@ export default function LogScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Hustle Log</Text>
+      <View style={styles.headRow}>
+        <Text style={styles.title}>Hustle Log</Text>
+        <Pressable style={styles.gear} hitSlop={8} onPress={() => router.push('/settings')} accessibilityLabel="Settings">
+          <Text style={{ fontSize: 22 }}>⚙️</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.streak}>🔥 {streakDays(state.sessions, now)}-day streak</Text>
 
-      <View style={styles.grid}>
-        <Stat label="min today" value={String(sum(today))} />
-        <Stat label="min this week" value={String(sum(week))} />
-        <Stat label="day streak" value={`${streakDays(wins.map((s) => s.startedAt))} 🔥`} />
-        <Stat label="success rate" value={`${rate}%`} />
+      {/* Day / Week / Month / Year */}
+      <View style={styles.tabs}>
+        {PERIODS.map((p) => (
+          <Pressable
+            key={p.id}
+            style={[styles.tab, period === p.id && styles.tabOn]}
+            onPress={() => {
+              setPeriod(p.id);
+              setAnchor(Date.now()); // jump back to "now" when switching
+            }}
+          >
+            <Text style={[styles.tabText, period === p.id && { color: '#fff' }]}>{p.label}</Text>
+          </Pressable>
+        ))}
       </View>
 
-      <Text style={styles.h2}>Recent sessions</Text>
-      {state.sessions.length === 0 && <Text style={styles.muted}>No sessions yet.</Text>}
-      {state.sessions.slice(0, 20).map((s) => {
+      {/* Previous / next period */}
+      <View style={styles.nav}>
+        <Pressable hitSlop={12} style={styles.arrow} onPress={() => setAnchor(shiftAnchor(period, anchor, -1))} accessibilityLabel="Previous period">
+          <Text style={styles.arrowText}>‹</Text>
+        </Pressable>
+        <Text style={styles.navTitle}>{periodTitle(period, anchor)}</Text>
+        <Pressable
+          hitSlop={12}
+          style={[styles.arrow, atLatest && { opacity: 0.25 }]}
+          disabled={atLatest}
+          onPress={() => setAnchor(shiftAnchor(period, anchor, 1))}
+          accessibilityLabel="Next period"
+        >
+          <Text style={styles.arrowText}>›</Text>
+        </Pressable>
+      </View>
+
+      {/* Bar chart made of plain Views */}
+      <View style={styles.card}>
+        <Text style={styles.chartTitle}>Quarterly earnings report</Text>
+        {stats.totalMinutes === 0 ? (
+          <Text style={styles.empty}>No focus here yet. The board meeting was rescheduled to "later".</Text>
+        ) : (
+          <>
+            <View style={styles.chart}>
+              {stats.bars.map((b, i) => (
+                <View key={i} style={styles.barCol}>
+                  {i === stats.bestIndex && <Text style={styles.crown}>👑</Text>}
+                  <View style={[styles.bar, { height: `${(b.minutes / max) * 100}%` }, i === stats.bestIndex && { backgroundColor: C.cap }]} />
+                </View>
+              ))}
+            </View>
+            <View style={styles.axis}>
+              {stats.bars.map((b, i) => (
+                <View key={i} style={styles.axisCell}>
+                  <Text style={styles.axisText}>{b.label}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </View>
+
+      <View style={styles.grid}>
+        <Stat label="focus minutes" value={String(stats.totalMinutes)} />
+        <Stat label="sessions" value={String(stats.successCount)} />
+        <Stat label="gave up" value={String(stats.failCount)} />
+        <Stat label="success rate" value={empty ? '-' : `${stats.successRate}%`} />
+      </View>
+
+      {/* Minutes per tag */}
+      {stats.byTag.length > 0 && (
+        <>
+          <Text style={styles.h2}>By tag</Text>
+          <View style={styles.card}>
+            {stats.byTag.map((slice) => {
+              const tag = slice.tagId ? tagsById.get(slice.tagId) : undefined;
+              const color = tag?.color ?? NO_TAG;
+              return (
+                <View key={slice.tagId ?? 'none'} style={styles.tagRow}>
+                  <View style={styles.tagHead}>
+                    <View style={[styles.dot, { backgroundColor: color }]} />
+                    <Text style={styles.tagName} numberOfLines={1}>
+                      {tag?.name ?? 'Untagged'}
+                    </Text>
+                    <Text style={styles.muted}>
+                      {slice.minutes} min · {slice.pct}%
+                    </Text>
+                  </View>
+                  <View style={styles.track}>
+                    <View style={[styles.fill, { width: `${Math.max(2, slice.pct)}%`, backgroundColor: color }]} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+
+      <Text style={styles.h2}>Sessions</Text>
+      {list.length === 0 && <Text style={styles.muted}>No sessions in this period.</Text>}
+      {list.slice(0, LIST_MAX).map((s) => {
         const g = findGift(s.itemId);
+        const task = s.taskId ? state.tasks.find((t) => t.id === s.taskId) : undefined;
+        const tag = s.tagId ? tagsById.get(s.tagId) : undefined;
+        const what = s.taskId ? (task?.title ?? 'Deleted task') : tag?.name;
         return (
           <View key={s.id} style={styles.row}>
             <Text style={{ fontSize: 24 }}>{g?.emoji ?? '❔'}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>
-                {s.success ? `${s.minutes} min of focus` : `Gave up after ${s.minutes} min`}
-              </Text>
+              <Text style={styles.rowTitle}>{s.success ? `${s.minutes} min of focus` : `Gave up after ${s.minutes} min`}</Text>
+              {!!what && (
+                <Text style={styles.rowWhat} numberOfLines={1}>
+                  {tag && <Text style={{ color: tag.color }}>● </Text>}
+                  {what}
+                </Text>
+              )}
               <Text style={styles.muted}>
                 {new Date(s.startedAt).toLocaleDateString()} · {new Date(s.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {g?.name}
               </Text>
@@ -107,75 +171,48 @@ export default function LogScreen() {
           </View>
         );
       })}
-
-      <Text style={styles.h2}>Settings</Text>
-      <View style={styles.card}>
-        <Text style={styles.label}>Hobo's name</Text>
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          onEndEditing={() => dispatch({ type: 'RENAME', name: name.trim() || 'Sir Reginald' })}
-          maxLength={24}
-        />
-
-        <Text style={styles.label}>Timer mode</Text>
-        <View style={styles.chips}>
-          {(['countdown', 'countup'] as const).map((m) => (
-            <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => set({ timerMode: m })}>
-              <Text style={[styles.chipText, state.settings.timerMode === m && { color: '#fff' }]}>{m === 'countdown' ? 'Timer' : 'Stopwatch'}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Chips label="Break length" k="breakMin" options={[3, 5, 10, 15]} />
-        <Chips label="Long break length" k="longBreakMin" options={[10, 15, 20, 30]} />
-        <Chips label="Long break after" k="sessionsBeforeLongBreak" options={[2, 3, 4, 5, 6]} unit=" sessions" />
-        <Chips label="Longest pause" k="maxPauseMin" options={pauseOptions} />
-
-        <Toggle label="Strict mode" k="strict" hint="Leaving the app during focus counts as giving up." />
-        <Toggle label="Auto-start breaks" k="autoStartBreaks" hint="The break starts by itself after a finished session." />
-        <Toggle label="Auto-start focus" k="autoStartFocus" hint="The next session starts by itself when a break ends." />
-        <Toggle label="Notifications" k="notifications" hint="A note from the bench when your timer ends." />
-        {state.settings.notifications && state.notifAsked && !notifAllowed && (
-          <Text style={styles.warn}>Notifications are blocked. Turn them on for Expo Go / Hobodoro in your phone settings.</Text>
-        )}
-      </View>
-
-      <Pressable
-        style={styles.reset}
-        onPress={() =>
-          Alert.alert('Reset everything?', 'This deletes all caps, items and history.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Reset', style: 'destructive', onPress: () => dispatch({ type: 'RESET' }) },
-          ])
-        }
-      >
-        <Text style={{ color: '#B0413E', fontWeight: '700' }}>Reset all progress</Text>
-      </Pressable>
+      {list.length > LIST_MAX && <Text style={[styles.muted, { marginTop: 8 }]}>...and {list.length - LIST_MAX} more.</Text>}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
-  title: { fontSize: 28, fontWeight: '800', color: C.ink, marginBottom: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 28, fontWeight: '800', color: C.ink },
+  gear: { padding: 6 },
+  streak: { color: C.inkSoft, fontWeight: '700', marginBottom: 12 },
+  tabs: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 18, padding: 4, borderWidth: 1, borderColor: C.line },
+  tab: { flex: 1, paddingVertical: 8, borderRadius: 14, alignItems: 'center' },
+  tabOn: { backgroundColor: C.ink },
+  tabText: { fontWeight: '800', color: C.ink },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 10 },
+  arrow: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 30, fontWeight: '800', color: C.ink },
+  navTitle: { fontWeight: '800', color: C.ink, fontSize: 15 },
+  card: { backgroundColor: C.card, borderRadius: 16, padding: 14, ...shadow },
+  chartTitle: { fontWeight: '800', color: C.inkSoft, fontSize: 12, letterSpacing: 0.5, marginBottom: 8, textTransform: 'uppercase' },
+  empty: { color: C.inkSoft, textAlign: 'center', paddingVertical: 36 },
+  chart: { height: 140, flexDirection: 'row', alignItems: 'flex-end', paddingTop: 18 },
+  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', marginHorizontal: 1 },
+  bar: { width: '80%', minHeight: 0, backgroundColor: C.accent, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  crown: { fontSize: 10, marginBottom: 1 },
+  axis: { flexDirection: 'row', marginTop: 4 },
+  axisCell: { flex: 1, alignItems: 'center' },
+  axisText: { width: 28, fontSize: 9, color: C.inkSoft, textAlign: 'center' }, // wider than a thin bar, so "30" never wraps
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   stat: { width: '48%', flexGrow: 1, backgroundColor: C.card, borderRadius: 16, padding: 14, ...shadow },
   statValue: { fontSize: 26, fontWeight: '800', color: C.ink },
   statLabel: { color: C.inkSoft, fontSize: 13 },
   h2: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 24, marginBottom: 8 },
+  tagRow: { marginBottom: 10 },
+  tagHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  tagName: { flex: 1, fontWeight: '700', color: C.ink },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  track: { height: 8, backgroundColor: C.line, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line },
   rowTitle: { fontWeight: '700', color: C.ink },
+  rowWhat: { color: C.ink, fontSize: 13 },
   muted: { color: C.inkSoft, fontSize: 12 },
-  card: { backgroundColor: C.card, borderRadius: 16, padding: 14, ...shadow },
-  label: { fontWeight: '700', color: C.ink, marginBottom: 6, marginTop: 6 },
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, color: C.ink, backgroundColor: '#fff', marginBottom: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  warn: { color: '#B0413E', fontSize: 12, marginTop: 4 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line },
-  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
-  chipText: { fontWeight: '700', color: C.ink, fontSize: 13 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  reset: { marginTop: 24, alignItems: 'center', padding: 12 },
 });
