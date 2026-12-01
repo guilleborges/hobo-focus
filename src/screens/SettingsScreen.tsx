@@ -2,7 +2,7 @@
 
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { Alert, AppState, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
@@ -10,6 +10,7 @@ import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
 import { activeName } from '../state/buddy';
 import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette } from '../state/looks';
+import { blockerAvailable, hasUsageAccess, openUsageAccessSettings } from '../blocker/native';
 import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
 
@@ -102,6 +103,24 @@ export default function SettingsScreen() {
     set({ bgUri: null });
     deleteBackground(old);
   };
+
+  // App blocker (Free, Phase 3b). Usage access is re-checked when the user comes back from phone Settings.
+  const blocker = state.settings.blocker;
+  const [usageAccess, setUsageAccess] = useState(() => hasUsageAccess());
+  useEffect(() => {
+    if (!blockerAvailable()) return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') setUsageAccess(hasUsageAccess());
+    });
+    return () => sub.remove();
+  }, []);
+  const toggleBlocker = (on: boolean) => {
+    if (focusing) return;
+    if (on && !blocker.disclosureAccepted) return router.push('/blocker-setup'); // disclosure first, always
+    dispatch({ type: 'SETTINGS', settings: { blocker: { ...blocker, enabled: on } } });
+    if (on && !hasUsageAccess()) openUsageAccessSettings();
+  };
+  const chooseApps = () => router.push(blocker.disclosureAccepted ? '/blocker-apps' : '/blocker-setup');
 
   // Show a hint if notifications are blocked in the phone settings
   useEffect(() => {
@@ -332,6 +351,43 @@ export default function SettingsScreen() {
               })}
             </View>
             {!pro && <Text style={styles.muted}>Icons marked 🧐 are Pro. Classic is always free.</Text>}
+          </>
+        )}
+      </View>
+
+      {/* App blocker (Free, Phase 3b). Needs our own build: Expo Go shows a short note instead. */}
+      <View style={[styles.card, { marginTop: 16 }]}>
+        <Text style={styles.cardTitle}>App blocker</Text>
+        {!blockerAvailable() ? (
+          <Text style={styles.muted}>Available in your Hobodoro app (not in Expo Go).</Text>
+        ) : (
+          <>
+            {focusing && <Text style={styles.muted}>{`${activeName(state)} is on duty. Blocker settings are locked until the session ends.`}</Text>}
+            <View style={[styles.switchRow, focusing && styles.off]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Block apps while focusing</Text>
+                <Text style={styles.muted}>Opening a blocked app during focus sends you back to the bench.</Text>
+              </View>
+              <Switch
+                value={blocker.enabled && blocker.disclosureAccepted}
+                disabled={focusing}
+                onValueChange={toggleBlocker}
+                trackColor={{ true: C.accent, false: C.line }}
+                accessibilityLabel="Block apps while focusing"
+              />
+            </View>
+            <Pressable style={styles.row} onPress={chooseApps} accessibilityRole="button" accessibilityLabel="Choose apps to block">
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Choose apps</Text>
+                <Text style={styles.muted}>{blocker.list.length === 0 ? 'None chosen yet.' : `${blocker.list.length} chosen.`}</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+            {blocker.enabled && blocker.disclosureAccepted && !usageAccess && (
+              <Pressable disabled={focusing} onPress={() => openUsageAccessSettings()} accessibilityRole="button" accessibilityLabel="Turn on Usage access">
+                <Text style={styles.warn}>Usage access is off, so nothing gets blocked. Tap to turn it on for Hobodoro.</Text>
+              </Pressable>
+            )}
           </>
         )}
       </View>

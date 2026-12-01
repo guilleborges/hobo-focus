@@ -1,0 +1,298 @@
+// Runs ONLY during a focus session. About once a second it asks UsageStatsManager which app is in
+// front; if it's on the block list, it brings Hobodoro forward on hobodoro://blocked. If Android
+// refuses that (background activity start limits), it posts a heads-up notification instead.
+// Stops itself at endsAt, when Usage access is turned off, or when the app's task is removed.
+package expo.modules.appblocker
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+
+class BlockerService : Service() {
+  companion object {
+    private const val SCHEME = "hobodoro" // app.json "scheme"
+    private const val CHANNEL_ONGOING = "hobodoro-blocker"
+    private const val CHANNEL_ALERT = "hobodoro-blocker-alert"
+    private const val ONGOING_ID = 73001
+    private const val ALERT_ID = 73002
+    private const val POLL_MS = 1000L
+    private const val FALLBACK_AFTER_MS = 1500L // still in the blocked app this long after we tried: notify
+    private const val RETRY_MS = 5000L
+
+    private const val EXTRA_PACKAGES = "packages"
+    private const val EXTRA_ENDS_AT = "endsAt"
+    private const val EXTRA_TEXTS_KEYS = "textKeys"
+    private const val EXTRA_TEXTS_VALUES = "textValues"
+
+    @Volatile
+    var running = false
+      private set
+
+    /** Starts (or updates) the service. Returns false if Android refused (e.g. app in background). */
+    fun start(ctx: Context, packages: List<String>, endsAtMs: Long, texts: Map<String, String>): Boolean {
+      if (packages.isEmpty() || endsAtMs <= System.currentTimeMillis()) {
+        stop(ctx)
+        return false
+      }
+      val intent = Intent(ctx, BlockerService::class.java)
+        .putStringArrayListExtra(EXTRA_PACKAGES, ArrayList(packages))
+        .putExtra(EXTRA_ENDS_AT, endsAtMs)
+        .putStringArrayListExtra(EXTRA_TEXTS_KEYS, ArrayList(texts.keys))
+        .putStringArrayListExtra(EXTRA_TEXTS_VALUES, ArrayList(texts.values))
+      return try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(intent) else ctx.startService(intent)
+        true
+      } catch (e: Exception) {
+        false
+      }
+    }
+
+    fun stop(ctx: Context) {
+      try {
+        ctx.stopService(Intent(ctx, BlockerService::class.java))
+      } catch (e: Exception) {}
+      running = false
+    }
+  }
+
+  private val handler = Handler(Looper.getMainLooper())
+  private var blocked: Set<String> = emptySet()
+  private var endsAt = 0L
+  private var texts: Map<String, String> = emptyMap()
+
+  private var foreground: String? = null // the app in front, from usage events
+  private var lastEventAt = 0L
+  private var bouncedFor: String? = null // blocked app we last tried to send the user away from
+  private var bouncedAt = 0L
+  private var alerted = false
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    // Read the texts first (channel names and the ongoing note use them).
+    if (intent != null) {
+      val keys = intent.getStringArrayListExtra(EXTRA_TEXTS_KEYS) ?: arrayListOf()
+      val values = intent.getStringArrayListExtra(EXTRA_TEXTS_VALUES) ?: arrayListOf()
+      texts = keys.zip(values).toMap()
+    }
+    // Always call startForeground right away: Android kills a foreground-started service that doesn't.
+    createChannels()
+    val notif = ongoingNotification()
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        startForeground(ONGOING_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+      } else {
+        startForeground(ONGOING_ID, notif)
+      }
+    } catch (e: Exception) {
+      finish()
+      return START_NOT_STICKY
+    }
+
+    if (intent == null) {
+      finish() // restarted by the system without a session: nothing to guard
+      return START_NOT_STICKY
+    }
+    blocked = (intent.getStringArrayListExtra(EXTRA_PACKAGES) ?: arrayListOf()).filter { it != packageName }.toSet()
+    endsAt = intent.getLongExtra(EXTRA_ENDS_AT, 0L)
+    if (blocked.isEmpty() || System.currentTimeMillis() >= endsAt) {
+      finish()
+      return START_NOT_STICKY
+    }
+    running = true
+    if (lastEventAt == 0L) lastEventAt = System.currentTimeMillis() - 2000L
+    handler.removeCallbacks(tick)
+    handler.post(tick)
+    return START_NOT_STICKY
+  }
+
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    finish() // app swiped away: the session is over anyway
+    super.onTaskRemoved(rootIntent)
+  }
+
+  override fun onDestroy() {
+    handler.removeCallbacks(tick)
+    running = false
+    super.onDestroy()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun finish() {
+    handler.removeCallbacks(tick)
+    running = false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      stopForeground(Service.STOP_FOREGROUND_REMOVE)
+    } else {
+      stopForeground(true)
+    }
+    stopSelf()
+  }
+
+  private val tick = object : Runnable {
+    override fun run() {
+      val now = System.currentTimeMillis()
+      if (now >= endsAt || !hasUsageAccess(this@BlockerService)) {
+        finish()
+        return
+      }
+      try {
+        checkForeground(now)
+      } catch (e: Exception) {
+        // Never crash the app over one bad poll.
+      }
+      handler.postDelayed(this, POLL_MS)
+    }
+  }
+
+  private fun checkForeground(now: Long) {
+    updateForeground(now)
+    val fg = foreground
+    if (fg == null || fg !in blocked) {
+      bouncedFor = null
+      return
+    }
+    if (bouncedFor != fg) {
+      bouncedFor = fg
+      bouncedAt = now
+      alerted = false
+      if (!bringBack(fg)) {
+        alerted = true
+        alert(fg)
+      }
+      return
+    }
+    // We already tried and the user is still in the blocked app: Android said no. Notify instead.
+    if (!alerted && now - bouncedAt >= FALLBACK_AFTER_MS) {
+      alerted = true
+      alert(fg)
+    }
+    if (now - bouncedAt >= RETRY_MS) {
+      bouncedAt = now
+      bringBack(fg)
+    }
+  }
+
+  /** Reads new usage events and remembers the last app that came to the front. */
+  @Suppress("DEPRECATION")
+  private fun updateForeground(now: Long) {
+    val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
+    val events = usm.queryEvents(lastEventAt - 1000L, now) ?: return
+    val e = UsageEvents.Event()
+    var newest = lastEventAt
+    while (events.hasNextEvent()) {
+      events.getNextEvent(e)
+      if (e.timeStamp <= lastEventAt) continue
+      if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+        foreground = e.packageName
+      }
+      if (e.timeStamp > newest) newest = e.timeStamp
+    }
+    lastEventAt = newest
+  }
+
+  private fun blockedUri(pkg: String): Uri {
+    val label = appLabel(this, pkg)
+    return Uri.parse("$SCHEME://blocked?app=${Uri.encode(pkg)}&label=${Uri.encode(label)}")
+  }
+
+  private fun openIntent(pkg: String): Intent =
+    Intent(Intent.ACTION_VIEW, blockedUri(pkg))
+      .setPackage(packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+  /** Tries to bring Hobodoro to the front. Android 10+ may silently ignore this from the background. */
+  private fun bringBack(pkg: String): Boolean = try {
+    startActivity(openIntent(pkg))
+    true
+  } catch (e: Exception) {
+    false
+  }
+
+  /** Fallback: heads-up notification that opens the blocked screen. */
+  @Suppress("DEPRECATION")
+  private fun alert(pkg: String) {
+    val label = appLabel(this, pkg)
+    val pi = PendingIntent.getActivity(
+      this,
+      1,
+      openIntent(pkg),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    val title = (texts["alertTitle"] ?: "Noticed you opened {app}").replace("{app}", label)
+    val body = (texts["alertBody"] ?: "The bench is waiting. {app} can wait too.").replace("{app}", label)
+    val n = builder(CHANNEL_ALERT)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setContentIntent(pi)
+      .setAutoCancel(true)
+      .setCategory(Notification.CATEGORY_REMINDER)
+      .apply {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+          setPriority(Notification.PRIORITY_HIGH)
+          setDefaults(Notification.DEFAULT_VIBRATE)
+        }
+      }
+      .build()
+    try {
+      notificationManager()?.notify(ALERT_ID, n)
+    } catch (e: Exception) {}
+  }
+
+  @Suppress("DEPRECATION")
+  private fun ongoingNotification(): Notification {
+    val launch = packageManager.getLaunchIntentForPackage(packageName)
+    val pi = launch?.let {
+      PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    return builder(CHANNEL_ONGOING)
+      .setContentTitle(texts["ongoingTitle"] ?: "The bench is guarded.")
+      .setContentText(texts["ongoingBody"] ?: "Blocked apps stay closed until the session ends.")
+      .setOngoing(true)
+      .apply { if (pi != null) setContentIntent(pi) }
+      .apply {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+          setPriority(Notification.PRIORITY_LOW)
+        }
+      }
+      .build()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun builder(channel: String): Notification.Builder {
+    val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(this, channel)
+    } else {
+      Notification.Builder(this)
+    }
+    return b.setSmallIcon(R.drawable.hobo_blocker_small_icon).setShowWhen(false)
+  }
+
+  private fun notificationManager(): NotificationManager? =
+    getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+
+  private fun createChannels() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val nm = notificationManager() ?: return
+    val ongoingName = texts["ongoingChannel"] ?: "App blocker"
+    val alertName = texts["alertChannel"] ?: "Blocked app alerts"
+    nm.createNotificationChannel(
+      NotificationChannel(CHANNEL_ONGOING, ongoingName, NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+    )
+    nm.createNotificationChannel(
+      NotificationChannel(CHANNEL_ALERT, alertName, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
+    )
+  }
+}

@@ -97,7 +97,8 @@
             }
           }
         ]
-      ]
+      ],
+      "./modules/app-blocker/app.plugin.js"
     ],
     "scheme": "hobodoro",
     "experiments": {
