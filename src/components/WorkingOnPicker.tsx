@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../state/store';
 import { dayKey, dueLabel, sectionOf } from '../tasks/logic';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 import { Chip } from './TaskEditor';
 
 /** What to show for the current choice (also used while focusing). */
@@ -21,6 +21,8 @@ export function useWorkingOnLabel(): { label: string; color: string | null } {
 }
 
 export default function WorkingOnPicker() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);
   const locked = state.active?.kind === 'focus';
@@ -94,7 +96,7 @@ export default function WorkingOnPicker() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, marginBottom: 14 },
   chipText: { color: C.ink, flexShrink: 1 },
   caret: { color: C.inkSoft },

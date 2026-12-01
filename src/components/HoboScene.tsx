@@ -8,6 +8,7 @@
 
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Defs, LinearGradient, RadialGradient, Rect, Stop, Svg } from 'react-native-svg';
 import HoboArt from '../art/HoboArt';
 import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
 import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
@@ -122,13 +123,40 @@ const SceneBackground = memo(function SceneBackground({ time, s, offX }: { time:
   );
 });
 
-/** A custom photo behind the bench (cover fit) with a soft overlay so the character still pops. */
+/** Top color of each park sky (scripts/art/gen_scene.py): fills any sub-pixel gap above the art. */
+const SKY_TOP: Record<TimeOfDay, string> = { day: '#BFE0EE', sunset: '#E89F86', night: '#262C4A' };
+
+/**
+ * A custom photo behind the bench (cover fit), toned so the character still pops on any photo:
+ * a light time-of-day tint, a soft vignette around the bench, and a darker floor band so
+ * the bench has something to stand on. Tuned for very bright and very dark photos.
+ */
+const PHOTO_TONE: Record<TimeOfDay, { tint: string; edge: string; edgeOpacity: number; floorOpacity: number }> = {
+  day: { tint: 'rgba(255,236,200,0.15)', edge: '#2A1E14', edgeOpacity: 0.4, floorOpacity: 0.3 },
+  sunset: { tint: 'rgba(120,60,20,0.18)', edge: '#3A1E10', edgeOpacity: 0.45, floorOpacity: 0.34 },
+  night: { tint: 'rgba(10,14,30,0.25)', edge: '#05070F', edgeOpacity: 0.55, floorOpacity: 0.4 },
+};
 const PhotoBackground = memo(function PhotoBackground({ uri, time, onError }: { uri: string; time: TimeOfDay; onError: () => void }) {
-  const overlay = time === 'night' ? 'rgba(10,14,30,0.25)' : time === 'sunset' ? 'rgba(120,60,20,0.18)' : 'rgba(255,236,200,0.15)';
+  const tone = PHOTO_TONE[time];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={onError} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: overlay }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.tint }]} />
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          {/* Clear around the bench (center, a bit low), darker toward the corners */}
+          <RadialGradient id={`photoVignette-${time}`} cx="50%" cy="62%" rx="75%" ry="85%" fx="50%" fy="62%">
+            <Stop offset="0.45" stopColor={tone.edge} stopOpacity={0} />
+            <Stop offset="1" stopColor={tone.edge} stopOpacity={tone.edgeOpacity} />
+          </RadialGradient>
+          <LinearGradient id={`photoFloor-${time}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={tone.edge} stopOpacity={0} />
+            <Stop offset="1" stopColor={tone.edge} stopOpacity={tone.floorOpacity} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#photoVignette-${time})`} />
+        <Rect x="0" y="72%" width="100%" height="28%" fill={`url(#photoFloor-${time})`} />
+      </Svg>
     </View>
   );
 });
@@ -375,7 +403,7 @@ function HoboScene({
   const k = BENCH_PLACEMENT.scale * s; // dp per character-frame unit
 
   return (
-    <View style={[styles.scene, { height }, !rounded && { borderRadius: 0 }]} onLayout={onLayout} collapsable={false}>
+    <View style={[styles.scene, { height, backgroundColor: SKY_TOP[time] }, !rounded && { borderRadius: 0 }]} onLayout={onLayout} collapsable={false}>
       {photo ? (
         <PhotoBackground uri={photo} time={time} onError={() => setFailedUri(photo)} />
       ) : (

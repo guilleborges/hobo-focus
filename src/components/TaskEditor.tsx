@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { Repeat, SubTask, TASK_TITLE_MAX, Task, addDays, dayKey, dueLabel, newId } from '../tasks/logic';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 import DayPicker from './DayPicker';
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
 }
 
 export default function TaskEditor({ visible, task, defaultTagId = null, onClose }: Props) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const today = dayKey(Date.now());
   const [title, setTitle] = useState('');
@@ -166,23 +168,25 @@ export default function TaskEditor({ visible, task, defaultTagId = null, onClose
 
 /** A small round option button. `color` = tag color dot. */
 export function Chip({ label, on, onPress, color }: { label: string; on: boolean; onPress: () => void; color?: string }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={[styles.chip, on && { backgroundColor: color ?? C.ink, borderColor: color ?? C.ink }]} onPress={onPress}>
       {color && !on && <View style={[styles.dot, { backgroundColor: color }]} />}
-      <Text style={[styles.chipText, on && { color: '#fff' }]} numberOfLines={1}>
+      <Text style={[styles.chipText, on && { color: color ? '#fff' : C.onAccent }]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.45)' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, maxHeight: '88%' },
   h: { fontSize: 20, fontWeight: '800', color: C.ink, marginBottom: 10 },
   label: { fontWeight: '700', color: C.ink, marginTop: 12, marginBottom: 6 },
   muted: { color: C.inkSoft, fontSize: 12 },
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink, backgroundColor: '#fff', fontSize: 15, marginBottom: 4 },
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink, backgroundColor: C.field, fontSize: 15, marginBottom: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, maxWidth: 200 },
   chipText: { fontWeight: '700', color: C.ink, fontSize: 13 },
@@ -198,5 +202,5 @@ const styles = StyleSheet.create({
   ghost: { flex: 1, padding: 14, alignItems: 'center', borderRadius: 16, borderWidth: 1, borderColor: C.line },
   ghostText: { fontWeight: '700', color: C.inkSoft },
   save: { flex: 2, padding: 14, alignItems: 'center', borderRadius: 16, backgroundColor: C.accent },
-  saveText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  saveText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
 });

@@ -5,9 +5,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import ScreenHeader from '../components/ScreenHeader';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 export default function AchievementsScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state } = useStore();
   const got = ACHIEVEMENTS.filter((a) => state.achievements[a.id] !== undefined).length;
 
@@ -33,10 +35,10 @@ export default function AchievementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
-  locked: { backgroundColor: '#EFE6D6', shadowOpacity: 0, elevation: 0 },
+  locked: { backgroundColor: C.bg, shadowOpacity: 0, elevation: 0 },
   emoji: { fontSize: 34 },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   desc: { fontSize: 13, color: C.inkSoft, marginTop: 2 },

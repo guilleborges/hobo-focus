@@ -9,7 +9,7 @@ import { MysteryBox, MysteryResult } from '../data/mystery';
 import { activePronouns } from '../state/buddy';
 import { findAnyDecor } from '../state/decor';
 import { useStore } from '../state/store';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 
 interface Props {
   box: MysteryBox;
@@ -21,6 +21,8 @@ const SHAKE_MS = 90;
 const ART_SIZE = 120;
 
 export default function MysteryModal({ box, result, onClose }: Props) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state } = useStore();
   const shake = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
@@ -96,7 +98,7 @@ export default function MysteryModal({ box, result, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   header: { fontSize: 20, fontWeight: '800', color: C.ink },
@@ -105,5 +107,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   line: { color: C.inkSoft, textAlign: 'center', marginTop: 6 },
   btn: { marginTop: 20, width: '100%', backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
 });

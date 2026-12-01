@@ -9,7 +9,7 @@ import TaskEditor, { Chip } from '../components/TaskEditor';
 import { playSfx } from '../sound/sfx';
 import { Task, useStore } from '../state/store';
 import { SectionId, dayKey, dueLabel, sectionOf } from '../tasks/logic';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const SECTION_TITLES: Record<SectionId, string> = {
   overdue: 'Overdue',
@@ -21,6 +21,8 @@ const SECTION_TITLES: Record<SectionId, string> = {
 const ORDER: SectionId[] = ['overdue', 'today', 'upcoming', 'nodate', 'done'];
 
 export default function TasksScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const today = dayKey(Date.now());
   const [filter, setFilter] = useState<string | null>(null); // tag id, or null = all
@@ -189,14 +191,16 @@ export default function TasksScreen() {
 }
 
 function Action({ label, onPress, strong, danger }: { label: string; onPress: () => void; strong?: boolean; danger?: boolean }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={[styles.action, strong && styles.actionStrong]} onPress={onPress}>
-      <Text style={[styles.actionText, strong && { color: '#fff' }, danger && { color: '#B0413E' }]}>{label}</Text>
+      <Text style={[styles.actionText, strong && { color: C.onAccent }, danger && { color: C.danger }]}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
   h1: { fontSize: 28, fontWeight: '800', color: C.ink },
   tagsBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
@@ -205,12 +209,12 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 110 },
   section: { fontSize: 15, fontWeight: '800', color: C.inkSoft, marginTop: 14, marginBottom: 6 },
   sectionRow: { paddingVertical: 2 },
-  late: { color: '#B0413E' },
+  late: { color: C.danger },
   card: { backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 8, ...shadow },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   check: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: C.inkSoft, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: C.green, borderColor: C.green },
-  checkMark: { color: '#fff', fontWeight: '900' },
+  checkMark: { color: C.onAccent, fontWeight: '900' },
   title: { fontSize: 16, fontWeight: '700', color: C.ink },
   struck: { textDecorationLine: 'line-through', color: C.inkSoft },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
@@ -229,5 +233,5 @@ const styles = StyleSheet.create({
   emptyText: { color: C.inkSoft, textAlign: 'center', marginTop: 8, fontSize: 15 },
   muted: { color: C.inkSoft, textAlign: 'center', marginTop: 24 },
   fab: { position: 'absolute', right: 16, bottom: 16, backgroundColor: C.accent, paddingHorizontal: 22, paddingVertical: 16, borderRadius: 30, ...shadow, elevation: 5 },
-  fabText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  fabText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
 });

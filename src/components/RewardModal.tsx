@@ -7,9 +7,10 @@ import { RARITY_COLORS } from '../data/catalog';
 import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { useReward } from '../state/timer';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 
 export default function RewardModal() {
+  const styles = useThemedStyles(makeStyles);
   const { reward, dismissReward, takeBreak, nextBreakMin } = useReward();
   const { state, dispatch } = useStore();
   if (!reward) return null;
@@ -67,11 +68,11 @@ export default function RewardModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   header: { fontSize: 22, fontWeight: '800', color: C.ink },
-  reason: { color: '#B0413E', textAlign: 'center', marginTop: 6 },
+  reason: { color: C.danger, textAlign: 'center', marginTop: 6 },
   quote: { color: C.inkSoft, fontStyle: 'italic', textAlign: 'center', marginTop: 8 },
   emoji: { fontSize: 80, marginTop: 12 },
   name: { fontSize: 20, fontWeight: '800', color: C.ink },
@@ -79,7 +80,7 @@ const styles = StyleSheet.create({
   blurb: { color: C.inkSoft, textAlign: 'center', marginTop: 4 },
   caps: { marginTop: 10, fontWeight: '800', color: C.cap, fontSize: 16 },
   btn: { backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
   btnTask: { padding: 12, borderRadius: 16, alignItems: 'center', borderWidth: 2, borderColor: C.green },
   btnTaskText: { color: C.green, fontWeight: '800', fontSize: 15 },
   btnGhost: { padding: 12, alignItems: 'center' },

@@ -14,7 +14,7 @@ import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { globalPopups } from '../state/popups';
 import { useReward, useTimer } from '../state/timer';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const PRESETS = [15, 25, 45, 60];
 
@@ -33,6 +33,8 @@ const tap = (fn: () => void) => () => {
 
 /** `isFocused`: is the Bench tab on screen (the route passes it; defaults to true). */
 export default function FocusScreen({ isFocused = true }: { isFocused?: boolean } = {}) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const t = useTimer();
   const active = state.active;
@@ -137,7 +139,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
           <View style={styles.row}>
             {(['countdown', 'countup'] as const).map((m) => (
               <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => setMode(m)}>
-                <Text style={[styles.chipText, state.settings.timerMode === m && { color: '#fff' }]}>
+                <Text style={[styles.chipText, state.settings.timerMode === m && { color: C.onAccent }]}>
                   {m === 'countdown' ? '⏳ Timer' : '⏱️ Stopwatch'}
                 </Text>
               </Pressable>
@@ -151,7 +153,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
               </Pressable>
               {PRESETS.map((m) => (
                 <Pressable key={m} style={[styles.chip, state.settings.focusMin === m && styles.chipOn]} onPress={() => setMinutes(m)}>
-                  <Text style={[styles.chipText, state.settings.focusMin === m && { color: '#fff' }]}>{m}</Text>
+                  <Text style={[styles.chipText, state.settings.focusMin === m && { color: C.onAccent }]}>{m}</Text>
                 </Pressable>
               ))}
               <Pressable style={styles.small} onPress={() => setMinutes(state.settings.focusMin + 5)}>
@@ -233,13 +235,13 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, alignItems: 'center', paddingBottom: 40 },
   name: { marginTop: 14, fontSize: 22, fontWeight: '800', color: C.ink },
   status: { fontSize: 14, color: C.inkSoft, marginTop: 2, textAlign: 'center' },
   timer: { fontSize: 68, fontWeight: '800', color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] },
   cycle: { fontSize: 13, color: C.inkSoft, marginBottom: 10 },
-  pauseLeft: { fontSize: 13, color: '#B0413E', marginBottom: 8, textAlign: 'center' },
+  pauseLeft: { fontSize: 13, color: C.danger, marginBottom: 8, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16, flexWrap: 'wrap', justifyContent: 'center' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
@@ -247,13 +249,13 @@ const styles = StyleSheet.create({
   small: { width: 40, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   smallText: { fontWeight: '700', color: C.inkSoft },
   big: { backgroundColor: C.accent, paddingVertical: 16, paddingHorizontal: 48, borderRadius: 30, ...shadow },
-  bigText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  bigText: { color: C.onAccent, fontSize: 18, fontWeight: '800' },
   secondary: { marginTop: 14, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, borderWidth: 2, borderColor: C.line },
   primaryOutline: { borderColor: C.accent },
   secondaryText: { color: C.inkSoft, fontWeight: '700', fontSize: 15 },
   questChip: { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   questText: { fontWeight: '800', color: C.ink },
   badge: { backgroundColor: C.accent, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  badgeText: { color: C.onAccent, fontWeight: '800', fontSize: 12 },
   hint: { marginTop: 16, fontSize: 12, color: C.inkSoft, textAlign: 'center', paddingHorizontal: 20 },
 });

@@ -9,7 +9,7 @@ import { findGift } from '../data/catalog';
 import { claimableCount } from '../state/progress';
 import { useStore } from '../state/store';
 import { Period, aggregate, isCurrentPeriod, periodTitle, sessionsInPeriod, shiftAnchor, streakDays } from '../stats/aggregate';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -21,6 +21,8 @@ const LIST_MAX = 50; // sessions shown in the list (the rest are summarized)
 const NO_TAG = '#B9AC98';
 
 export default function LogScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state } = useStore();
   const [period, setPeriod] = useState<Period>('week');
   const [anchor, setAnchor] = useState(() => Date.now()); // any moment inside the shown period
@@ -83,7 +85,7 @@ export default function LogScreen() {
               setAnchor(Date.now()); // jump back to "now" when switching
             }}
           >
-            <Text style={[styles.tabText, period === p.id && { color: '#fff' }]}>{p.label}</Text>
+            <Text style={[styles.tabText, period === p.id && { color: C.onAccent }]}>{p.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -197,7 +199,7 @@ export default function LogScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 28, fontWeight: '800', color: C.ink },

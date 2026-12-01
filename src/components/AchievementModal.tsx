@@ -6,9 +6,10 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACHIEVEMENTS, Achievement } from '../data/achievements';
 import { useStore } from '../state/store';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 
 export default function AchievementModal() {
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const list = [...new Set(state.achievementInbox)]
     .map((id) => ACHIEVEMENTS.find((a) => a.id === id))
@@ -48,7 +49,7 @@ export default function AchievementModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   kicker: { fontSize: 13, fontWeight: '800', color: C.accentDark, letterSpacing: 1, textTransform: 'uppercase' },
@@ -59,5 +60,5 @@ const styles = StyleSheet.create({
   row: { fontSize: 16, fontWeight: '700', color: C.ink },
   caps: { marginTop: 14, fontWeight: '800', color: C.cap, fontSize: 16 },
   btn: { marginTop: 18, width: '100%', backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
 });

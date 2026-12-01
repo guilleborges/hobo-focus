@@ -10,11 +10,13 @@ import { BUDDIES, Buddy, DEFAULT_BUDDY_ID } from '../data/buddies';
 import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName } from '../state/buddy';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const PORTRAIT_ART_W = 120;
 
 export default function BuddiesScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const current = activeBuddy(state);
   const [previewId, setPreviewId] = useState(current.id);
@@ -88,7 +90,7 @@ export default function BuddiesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginTop: 10, gap: 12, borderWidth: 2, borderColor: 'transparent', ...shadow },
   cardOn: { borderColor: C.accent },
@@ -100,5 +102,5 @@ const styles = StyleSheet.create({
   btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10, minWidth: 84, alignItems: 'center' },
   btnOn: { backgroundColor: C.green },
   btnUse: { backgroundColor: 'transparent', borderWidth: 2, borderColor: C.line },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  btnText: { color: C.onAccent, fontWeight: '800', fontSize: 13 },
 });

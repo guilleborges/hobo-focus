@@ -18,11 +18,13 @@ import { activeBuddy, activeName, activePronouns } from '../state/buddy';
 import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } from '../state/decor';
 import { StoreAction, reducer, useStore } from '../state/store';
 import { isDevBuild } from '../state/devFlag';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 
 export default function ShopScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const [slot, setSlot] = useState<Slot>('shelter');
   const [opened, setOpened] = useState<{ box: MysteryBox; result: MysteryResult } | null>(null);
@@ -188,7 +190,7 @@ export default function ShopScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {SLOTS.map((s) => (
           <Pressable key={s} style={[styles.tab, slot === s && styles.tabOn]} onPress={() => setSlot(s)}>
-            <Text style={[styles.tabText, slot === s && { color: '#fff' }]}>{SLOT_LABELS[s]}</Text>
+            <Text style={[styles.tabText, slot === s && { color: C.onAccent }]}>{SLOT_LABELS[s]}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -368,7 +370,7 @@ export default function ShopScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
   cardLimited: { borderWidth: 2, borderColor: C.cap },
   badge: { alignSelf: 'flex-start', backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginBottom: 4 },
-  badgeText: { color: '#fff', fontWeight: '800', fontSize: 11 },
+  badgeText: { color: C.onAccent, fontWeight: '800', fontSize: 11 },
   leaves: { fontSize: 12, color: C.accentDark, fontWeight: '700', marginTop: 4 },
   art: { width: 56, height: 56, borderRadius: 12, backgroundColor: '#F1E6D2', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
@@ -396,11 +398,11 @@ const styles = StyleSheet.create({
   btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, minWidth: 78, alignItems: 'center' },
   btnOn: { backgroundColor: C.green },
   btnUse: { backgroundColor: 'transparent', borderWidth: 2, borderColor: C.line },
-  btnText: { color: '#fff', fontWeight: '800' },
+  btnText: { color: C.onAccent, fontWeight: '800' },
   cardLocked: { opacity: 0.85 },
   proCol: { alignItems: 'center', gap: 6 },
   pro: { backgroundColor: C.cap, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  proText: { color: '#fff', fontWeight: '800' },
+  proText: { color: C.onAccent, fontWeight: '800' },
   removeSmall: { color: C.inkSoft, fontWeight: '700', fontSize: 12 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },

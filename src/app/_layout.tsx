@@ -10,17 +10,19 @@ import AchievementModal from '../components/AchievementModal';
 import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { activeName } from '../state/buddy';
-import { backgroundExists } from '../state/looks';
+import { backgroundExists, shownPalette } from '../state/looks';
 import { onNotificationTap, setupNotifications } from '../state/notify';
 import { globalPopups } from '../state/popups';
 import { StoreProvider, useStore } from '../state/store';
 import { TimerProvider, useReward } from '../state/timer';
 import { useComeBack } from '../state/useComeBack';
-import { C } from '../theme';
+import { PALETTES, Palette, ThemeProvider, useTheme, useThemedStyles } from '../theme';
 
 setupNotifications();
 
 function Shell() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const { reward } = useReward(); // not useTimer(): that one changes every tick
   const insets = useSafeAreaInsets();
@@ -69,18 +71,29 @@ function Shell() {
   );
 }
 
+/** The shown palette (Pro; ex-Pro sees Park Bench) for everything below, plus matching status bar icons. */
+function Themed() {
+  const { state } = useStore();
+  const id = shownPalette(state);
+  return (
+    <ThemeProvider id={id}>
+      <StatusBar style={PALETTES[id].statusBar} />
+      <Shell />
+    </ThemeProvider>
+  );
+}
+
 export default function RootLayout() {
   return (
     <StoreProvider>
       <TimerProvider>
-        <StatusBar style="dark" />
-        <Shell />
+        <Themed />
       </TimerProvider>
     </StoreProvider>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   loading: { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },

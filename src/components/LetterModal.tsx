@@ -4,10 +4,11 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Letter } from '../state/progress';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 import LetterCard from './LetterCard';
 
 export default function LetterModal({ letter, onClose }: { letter: Letter | null; onClose: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   if (!letter) return null;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -23,9 +24,9 @@ export default function LetterModal({ letter, onClose }: { letter: Letter | null
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.6)' },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   btn: { marginTop: 24, backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },
 });

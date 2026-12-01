@@ -9,9 +9,11 @@ import ScreenHeader from '../components/ScreenHeader';
 import { playSfx } from '../sound/sfx';
 import { QuestView, questViews } from '../state/progress';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const pct = Math.round((v.progress / v.quest.target) * 100);
   return (
     <View style={[styles.card, v.claimed && { opacity: 0.55 }]}>
@@ -40,6 +42,7 @@ function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
 }
 
 export default function QuestsScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const claim = (id: string) => {
     playSfx('button_tap');
@@ -72,7 +75,7 @@ export default function QuestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   h2: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 16, marginBottom: 8 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
@@ -84,8 +87,8 @@ const styles = StyleSheet.create({
   reward: { fontWeight: '800', color: C.inkSoft },
   paid: { fontWeight: '800', color: C.green },
   claim: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
-  claimText: { color: '#fff', fontWeight: '800' },
-  claimCaps: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  claimText: { color: C.onAccent, fontWeight: '800' },
+  claimCaps: { color: C.onAccent, fontSize: 12, fontWeight: '700' },
   link: { marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: C.line, alignItems: 'center' },
   linkText: { color: C.ink, fontWeight: '800' },
 });

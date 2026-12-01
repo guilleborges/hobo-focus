@@ -6,9 +6,10 @@ import LetterModal from '../components/LetterModal';
 import ScreenHeader from '../components/ScreenHeader';
 import { findBuddy } from '../data/buddies';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 export default function LettersScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = state.letters.find((l) => l.id === openId) ?? null;
@@ -42,7 +43,7 @@ export default function LettersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   empty: { alignItems: 'center', padding: 32, gap: 8 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },

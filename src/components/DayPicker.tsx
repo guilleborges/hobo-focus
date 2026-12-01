@@ -3,10 +3,12 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MONTH_NAMES, dayKey, keyToDate } from '../utils/dates';
-import { C } from '../theme';
+import { Palette, useTheme, useThemedStyles } from '../theme';
 
 
 export default function DayPicker({ value, today, onPick }: { value: string | null; today: string; onPick: (key: string) => void }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const start = keyToDate(value ?? today);
   const [month, setMonth] = useState(new Date(start.getFullYear(), start.getMonth(), 1));
 
@@ -38,7 +40,7 @@ export default function DayPicker({ value, today, onPick }: { value: string | nu
         {cells.map((k, i) =>
           k ? (
             <Pressable key={k} style={[styles.cell, k === value && styles.on]} onPress={() => onPick(k)}>
-              <Text style={[styles.num, k === today && styles.today, k < today && styles.past, k === value && { color: '#fff' }]}>
+              <Text style={[styles.num, k === today && styles.today, k < today && styles.past, k === value && { color: C.onAccent }]}>
                 {Number(k.slice(8))}
               </Text>
             </Pressable>
@@ -51,8 +53,8 @@ export default function DayPicker({ value, today, onPick }: { value: string | nu
   );
 }
 
-const styles = StyleSheet.create({
-  box: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 8, marginTop: 8 },
+const makeStyles = (C: Palette) => StyleSheet.create({
+  box: { backgroundColor: C.field, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 8, marginTop: 8 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, marginBottom: 4 },
   arrow: { fontSize: 26, fontWeight: '800', color: C.ink, paddingHorizontal: 8 },
   month: { fontWeight: '800', color: C.ink },

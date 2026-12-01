@@ -5,11 +5,12 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, St
 import { playSfx } from '../sound/sfx';
 import { Tag, useStore } from '../state/store';
 import { newId } from '../tasks/logic';
-import { C, TAG_COLORS } from '../theme';
+import { Palette, TAG_COLORS, useTheme, useThemedStyles } from '../theme';
 
 const NAME_MAX = 24;
 
 function Swatches({ value, onPick }: { value: string; onPick: (c: string) => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.swatches}>
       {TAG_COLORS.map((c) => (
@@ -26,6 +27,7 @@ function Swatches({ value, onPick }: { value: string; onPick: (c: string) => voi
 }
 
 function TagRow({ tag }: { tag: Tag }) {
+  const styles = useThemedStyles(makeStyles);
   const { dispatch } = useStore();
   const [name, setName] = useState(tag.name);
   const [open, setOpen] = useState(false);
@@ -68,6 +70,8 @@ function TagRow({ tag }: { tag: Tag }) {
 }
 
 export default function TagManager({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const [name, setName] = useState('');
   // New tags get the next unused color by default
@@ -124,7 +128,7 @@ export default function TagManager({ visible, onClose }: { visible: boolean; onC
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.45)' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
   h: { fontSize: 20, fontWeight: '800', color: C.ink, marginBottom: 8 },
@@ -134,13 +138,13 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bigDot: { width: 28, height: 28, borderRadius: 14 },
   nameInput: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8 },
-  newInput: { borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: '#fff', fontWeight: '400' },
+  newInput: { borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: C.field, fontWeight: '400' },
   del: { fontSize: 18, paddingHorizontal: 4 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 10 },
   swatch: { width: 32, height: 32, borderRadius: 16 },
   swatchOn: { borderWidth: 3, borderColor: C.ink },
   add: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: C.accent },
-  addText: { color: '#fff', fontWeight: '800' },
+  addText: { color: C.onAccent, fontWeight: '800' },
   done: { marginTop: 6, padding: 14, alignItems: 'center', borderRadius: 16, borderWidth: 1, borderColor: C.line },
   doneText: { fontWeight: '800', color: C.ink },
 });

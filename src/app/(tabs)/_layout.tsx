@@ -8,7 +8,7 @@ import { playSfx } from '../../sound/sfx';
 import { activeName } from '../../state/buddy';
 import { blocksTab } from '../../state/focusLock';
 import { useStore } from '../../state/store';
-import { C } from '../../theme';
+import { useTheme } from '../../theme';
 
 // Emoji icons: fixed line height so the glyph can't push the label out of the bar.
 const icon = (emoji: string) => () => <Text style={{ fontSize: 22, lineHeight: 26, includeFontPadding: false }}>{emoji}</Text>;
@@ -17,6 +17,7 @@ const BAR_CONTENT = 60; // icon + label + breathing room, above the system nav a
 
 export default function TabsLayout() {
   const { state } = useStore();
+  const C = useTheme();
   const focusing = state.active?.kind === 'focus';
   const insets = useSafeAreaInsets();
   const LOCKED = `Tabs are locked while you focus. ${activeName(state)} is in a meeting with the bench.`;

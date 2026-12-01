@@ -9,14 +9,16 @@ import { Settings, useStore } from '../state/store';
 import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
 import { activeName } from '../state/buddy';
-import { deleteBackground, onDuty, pickBackground, shownBackground } from '../state/looks';
-import { C, shadow } from '../theme';
+import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette } from '../state/looks';
+import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
 
 // Small helpers for the settings card
 type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
 type BoolKey = 'strict' | 'autoStartBreaks' | 'autoStartFocus' | 'notifications' | 'ongoingNotif';
 
 export default function SettingsScreen() {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const [name, setName] = useState(state.hoboName);
   const [notifAllowed, setNotifAllowed] = useState(true);
@@ -26,6 +28,14 @@ export default function SettingsScreen() {
   const photo = shownBackground(state);
   const [club, setClub] = useState(false); // Private Club sheet (soft paywall, never during focus)
   const [picking, setPicking] = useState(false);
+  const palette = shownPalette(state);
+
+  // Palettes: Park Bench is free; the rest are Pro (free users get the Private Club sheet).
+  const pickPalette = (id: PaletteId) => {
+    if (focusing) return;
+    if (!pro && id !== 'park') return setClub(true);
+    set({ palette: id });
+  };
 
   // "Your photo" (Pro): pick + crop, copy into the app folder, then drop the old copy.
   const pickPhoto = async () => {
@@ -65,7 +75,7 @@ export default function SettingsScreen() {
       <View style={styles.chips}>
         {options.map((m) => (
           <Pressable key={m} style={[styles.chip, state.settings[k] === m && styles.chipOn]} onPress={() => set({ [k]: m })}>
-            <Text style={[styles.chipText, state.settings[k] === m && { color: '#fff' }]}>
+            <Text style={[styles.chipText, state.settings[k] === m && { color: C.onAccent }]}>
               {m}
               {unit}
             </Text>
@@ -114,7 +124,7 @@ export default function SettingsScreen() {
         <View style={styles.chips}>
           {(['countdown', 'countup'] as const).map((m) => (
             <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => set({ timerMode: m })}>
-              <Text style={[styles.chipText, state.settings.timerMode === m && { color: '#fff' }]}>{m === 'countdown' ? 'Timer' : 'Stopwatch'}</Text>
+              <Text style={[styles.chipText, state.settings.timerMode === m && { color: C.onAccent }]}>{m === 'countdown' ? 'Timer' : 'Stopwatch'}</Text>
             </Pressable>
           ))}
         </View>
@@ -155,7 +165,7 @@ export default function SettingsScreen() {
         )}
       </View>
 
-      {/* Looks (Phase 3a). Locked while focusing. Palettes: ui-designer wires the swatches. */}
+      {/* Looks (Phase 3a). Locked while focusing. */}
       <View style={[styles.card, { marginTop: 16 }]}>
         <Text style={styles.cardTitle}>Looks</Text>
         {focusing && <Text style={styles.muted}>{onDuty(activeName(state))}</Text>}
@@ -185,7 +195,7 @@ export default function SettingsScreen() {
             accessibilityState={{ selected: !photo }}
             accessibilityLabel={photo ? 'Return to the estate' : 'The park'}
           >
-            <Text style={[styles.chipText, !photo && { color: '#fff' }]}>{photo ? 'Return to the estate' : 'The park'}</Text>
+            <Text style={[styles.chipText, !photo && { color: C.onAccent }]}>{photo ? 'Return to the estate' : 'The park'}</Text>
           </Pressable>
           <Pressable
             style={[styles.chip, styles.chipRow, !!photo && styles.chipOn]}
@@ -196,7 +206,7 @@ export default function SettingsScreen() {
             accessibilityLabel="Your photo"
           >
             {photo && <Image source={{ uri: photo }} style={styles.thumb} />}
-            <Text style={[styles.chipText, !!photo && { color: '#fff' }]}>{photo ? 'Change photo' : 'Your photo'}</Text>
+            <Text style={[styles.chipText, !!photo && { color: C.onAccent }]}>{photo ? 'Change photo' : 'Your photo'}</Text>
             {!pro && (
               <View style={styles.pro}>
                 <Text style={styles.proText}>🧐 Pro</Text>
@@ -205,9 +215,48 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        {/* Palette placeholder: ui-designer replaces this with 5 swatches (Pro). */}
         <Text style={styles.label}>Palette</Text>
-        <Text style={styles.muted}>Redecorate the club. Coming soon.</Text>
+        <Text style={styles.muted}>Redecorate the club.</Text>
+        <View style={[styles.swatches, focusing && styles.off]}>
+          {PALETTE_IDS.map((id) => {
+            const p = PALETTES[id];
+            const on = palette === id;
+            const locked = !pro && id !== 'park';
+            return (
+              <Pressable
+                key={id}
+                style={styles.swatchTile}
+                disabled={focusing}
+                onPress={() => pickPalette(id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on, disabled: focusing }}
+                accessibilityLabel={`${PALETTE_INFO[id].name} palette${locked ? ', Pro' : ''}`}
+              >
+                {/* A tiny room in that palette: the page, a card with a line of text, and a button */}
+                <View style={[styles.swatch, { backgroundColor: p.bg, borderColor: on ? C.ink : C.line }, on && styles.swatchOn]}>
+                  <View style={[styles.swatchCard, { backgroundColor: p.card, borderColor: p.line }]}>
+                    <View style={[styles.swatchInk, { backgroundColor: p.ink }]} />
+                    <View style={[styles.swatchInk, { backgroundColor: p.inkSoft, width: '55%' }]} />
+                  </View>
+                  <View style={styles.swatchDots}>
+                    <View style={[styles.swatchBtn, { backgroundColor: p.accent }]} />
+                    <View style={[styles.swatchDot, { backgroundColor: p.green }]} />
+                    <View style={[styles.swatchDot, { backgroundColor: p.cap }]} />
+                  </View>
+                  {locked && (
+                    <View style={styles.swatchPro}>
+                      <Text style={styles.swatchProText}>🧐</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.swatchName, on && styles.swatchNameOn]} numberOfLines={2}>
+                  {PALETTE_INFO[id].name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {!pro && <Text style={styles.muted}>🧐 Pro palettes. Park Bench is always free.</Text>}
       </View>
 
       {/* Sir Reginald's Private Club: soft paywall for Pro looks (never during focus) */}
@@ -217,7 +266,7 @@ export default function SettingsScreen() {
             <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
             <Text style={styles.sheetBody}>Members only. The doorman is a pigeon, but he is very strict.</Text>
             <Text style={styles.muted}>
-              {isDevBuild() ? 'Pro (testing): turn it on below to try custom backgrounds.' : 'Memberships open soon. The park stays free.'}
+              {isDevBuild() ? 'Pro (testing): turn it on below to try custom backgrounds and palettes.' : 'Memberships open soon. The park stays free.'}
             </Text>
             <Pressable style={[styles.sheetBtn]} onPress={() => setClub(false)} accessibilityRole="button">
               <Text style={styles.sheetBtnText}>Maybe later</Text>
@@ -248,13 +297,13 @@ export default function SettingsScreen() {
           )
         }
       >
-        <Text style={{ color: '#B0413E', fontWeight: '700' }}>Reset all progress</Text>
+        <Text style={{ color: C.danger, fontWeight: '700' }}>Reset all progress</Text>
       </Pressable>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: '800', color: C.ink, marginBottom: 12 },
   headRow: { flexDirection: 'row', marginBottom: 4 },
@@ -262,9 +311,9 @@ const styles = StyleSheet.create({
   muted: { color: C.inkSoft, fontSize: 12 },
   card: { backgroundColor: C.card, borderRadius: 16, padding: 14, ...shadow },
   label: { fontWeight: '700', color: C.ink, marginBottom: 6, marginTop: 6 },
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, color: C.ink, backgroundColor: '#fff', marginBottom: 6 },
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, color: C.ink, backgroundColor: C.field, marginBottom: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  warn: { color: '#B0413E', fontSize: 12, marginTop: 4 },
+  warn: { color: C.danger, fontSize: 12, marginTop: 4 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontWeight: '700', color: C.ink, fontSize: 13 },
@@ -277,11 +326,24 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   thumb: { width: 28, height: 21, borderRadius: 4 },
   pro: { backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
-  proText: { color: '#fff', fontWeight: '800', fontSize: 11 },
+  proText: { color: C.onAccent, fontWeight: '800', fontSize: 11 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },
   sheetTitle: { fontSize: 20, fontWeight: '800', color: C.ink },
   sheetBody: { fontSize: 15, color: C.ink },
   sheetBtn: { marginTop: 6, paddingVertical: 12, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center' },
-  sheetBtnText: { color: '#fff', fontWeight: '800' },
+  sheetBtnText: { color: C.onAccent, fontWeight: '800' },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8, marginBottom: 6 },
+  swatchTile: { width: '30.5%', alignItems: 'center' },
+  swatch: { width: '100%', height: 60, borderRadius: 12, borderWidth: 2, padding: 6, justifyContent: 'space-between', overflow: 'hidden' },
+  swatchOn: { borderWidth: 3, padding: 5 },
+  swatchCard: { borderRadius: 6, borderWidth: 1, paddingHorizontal: 5, paddingVertical: 4, gap: 3 },
+  swatchInk: { height: 3, borderRadius: 2, width: '85%' },
+  swatchDots: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  swatchBtn: { width: 22, height: 9, borderRadius: 5 },
+  swatchDot: { width: 9, height: 9, borderRadius: 5 },
+  swatchPro: { position: 'absolute', right: 3, bottom: 3, backgroundColor: C.cap, borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  swatchProText: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
+  swatchName: { marginTop: 4, fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center' },
+  swatchNameOn: { color: C.ink, fontWeight: '800' },
 });

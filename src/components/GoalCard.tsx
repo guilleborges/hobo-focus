@@ -7,9 +7,11 @@ import { MONTHLY_GOAL_RANGE } from '../data/goals';
 import { playSfx } from '../sound/sfx';
 import { goalStatus } from '../state/progress';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 export default function GoalCard({ compact = false }: { compact?: boolean }) {
+  const C = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const now = Date.now();
   const g = goalStatus(state, now);
@@ -62,7 +64,7 @@ export default function GoalCard({ compact = false }: { compact?: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   card: { width: '100%', backgroundColor: C.card, borderRadius: 16, padding: 14, marginTop: 12, ...shadow },
   compact: { padding: 12 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
   track: { height: 10, backgroundColor: C.line, borderRadius: 5, overflow: 'hidden' },
   fill: { height: 10, borderRadius: 5, backgroundColor: C.cap },
   claim: { marginTop: 10, backgroundColor: C.green, borderRadius: 12, padding: 10, alignItems: 'center' },
-  claimText: { color: '#fff', fontWeight: '800' },
+  claimText: { color: C.onAccent, fontWeight: '800' },
   muted: { color: C.inkSoft, fontSize: 12, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   step: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: C.line },

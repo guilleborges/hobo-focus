@@ -6,9 +6,10 @@ import { RARITY_COLORS, findGift } from '../data/catalog';
 import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns } from '../state/buddy';
 import { useStore } from '../state/store';
-import { C, shadow } from '../theme';
+import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 export default function StashScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { state, dispatch } = useStore();
   const entries = Object.entries(state.stash)
     .map(([id, count]) => ({ gift: findGift(id), count }))
@@ -65,7 +66,7 @@ export default function StashScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
   sub: { color: C.inkSoft, marginBottom: 16 },
@@ -77,8 +78,8 @@ const styles = StyleSheet.create({
   rarity: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },
   sell: { backgroundColor: C.ink, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
-  sellText: { color: '#fff', fontWeight: '800' },
-  sellPrice: { color: '#F4D06F', fontSize: 12, fontWeight: '700' },
+  sellText: { color: C.onAccent, fontWeight: '800' },
+  sellPrice: { color: C.highlight, fontSize: 12, fontWeight: '700' },
   sellAll: { marginTop: 8, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: C.line, alignItems: 'center' },
   sellAllText: { color: C.ink, fontWeight: '700' },
 });
