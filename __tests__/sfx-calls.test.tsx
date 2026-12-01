@@ -158,7 +158,8 @@ describe('quest sounds', () => {
     await seed({ quests, caps: 0 });
     await withStore(<QuestsScreen />);
     const first = findQuest(quests.daily.ids[0])!;
-    await fireEvent.press(await screen.findByLabelText(`Claim ${first.reward} bottle caps`));
+    // Several quests can share a reward (depends on the day's roll): press the first matching button.
+    await fireEvent.press((await screen.findAllByLabelText(`Claim ${first.reward} bottle caps`))[0]);
     // NOTE: the claim button currently plays 'button_tap', not 'quest_complete'.
     // ('quest_complete' plays from useComeBack when a quest becomes done.)
     expect(sfx).toHaveBeenCalledWith('button_tap');
