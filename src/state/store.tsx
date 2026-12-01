@@ -718,6 +718,19 @@ export function reducer(state: State, action: Action): State {
   }
 }
 
+/**
+ * Read-only copy of the saved state, for code that runs without the app on screen
+ * (the home screen widget's background task). Never writes. No save / broken save -> defaults.
+ */
+export async function readSavedState(): Promise<State> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    return migrate(raw ? JSON.parse(raw) : {});
+  } catch {
+    return migrate({});
+  }
+}
+
 const Ctx = createContext<{ state: State; dispatch: React.Dispatch<Action> } | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {

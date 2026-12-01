@@ -13,6 +13,7 @@ import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoing
 import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns, fitLine } from './buddy';
 import { ONGOING_ID, askPermission, cancel, cancelAll, hasPermission, hideOngoing, scheduleAt, showOngoing } from './notify';
+import { formatClock } from './clock';
 import { ActiveTimer, State, reducer, useStore } from './store';
 
 const GRACE_MS = 10_000; // how long you can leave the app before the hobo gets kicked off
@@ -90,15 +91,7 @@ function wantedNotif(s: State) {
   return { key, focus: true, date: a.endsAt, title: `${name} has awoken.`, body: `${p.He} found something for you.` };
 }
 
-/** A clock time in the phone's own format (14:35 or 2:35 PM). */
-export function formatClock(ms: number): string {
-  try {
-    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  } catch {
-    const d = new Date(ms);
-    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-}
+export { formatClock } from './clock';
 
 /**
  * Which always-visible timer note should exist right now (null = none). Spec: phase-3a.md section 4.

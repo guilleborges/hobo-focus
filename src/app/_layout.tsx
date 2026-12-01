@@ -16,6 +16,7 @@ import { globalPopups } from '../state/popups';
 import { StoreProvider, useStore } from '../state/store';
 import { TimerProvider, useReward } from '../state/timer';
 import { useComeBack } from '../state/useComeBack';
+import { useWidgetSync } from '../widget/useWidgetSync';
 import { PALETTES, Palette, ThemeProvider, useTheme, useThemedStyles } from '../theme';
 
 setupNotifications();
@@ -27,6 +28,7 @@ function Shell() {
   const { reward } = useReward(); // not useTimer(): that one changes every tick
   const insets = useSafeAreaInsets();
   useComeBack(); // new quests each day, weekly letter, achievement checks, sounds
+  useWidgetSync(state); // home screen widget (dev/release builds only; Expo Go skips it)
 
   // One pop-up at a time: reward first, then achievements, then the weekly letter (rules in state/popups.ts).
   const { showAchievements, letter } = globalPopups(state, !!reward);

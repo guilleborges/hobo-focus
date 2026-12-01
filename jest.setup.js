@@ -71,3 +71,16 @@ jest.mock('react-native-view-shot', () => ({
   captureRef: jest.fn(() => Promise.resolve('file:///tmp/capture.png')),
   releaseCapture: jest.fn(),
 }));
+// Phase 3b: home screen widget (native code, dev builds only). Tests never draw real widgets.
+jest.mock('react-native-android-widget', () => {
+  const none = () => null;
+  return {
+    FlexWidget: none,
+    SvgWidget: none,
+    TextWidget: none,
+    ImageWidget: none,
+    registerWidgetTaskHandler: jest.fn(),
+    requestWidgetUpdate: jest.fn(() => Promise.resolve()),
+    getWidgetInfo: jest.fn(() => Promise.resolve([])),
+  };
+});

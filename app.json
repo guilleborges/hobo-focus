@@ -31,7 +31,9 @@
           "photosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
           "savePhotosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
           "isAccessMediaLocationEnabled": false,
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       [
@@ -40,6 +42,25 @@
           "photosPermission": "Hobodoro lets you pick a photo for Sir Reginald's view.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "HoboBench",
+              "label": "Hobodoro",
+              "description": "Sir Reginald on his bench, with your focus timer.",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],
