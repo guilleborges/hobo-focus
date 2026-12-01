@@ -4,17 +4,17 @@
     "slug": "hobo-focus",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icons/classic.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F4ECDD",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#9CC4D3",
+        "foregroundImage": "./assets/icons/classic-foreground.png",
+        "backgroundImage": "./assets/icons/classic-background.png",
+        "monochromeImage": "./assets/icons/classic-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.guilleborges.hobodoro"
@@ -62,6 +62,41 @@
             }
           ]
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "NightShift",
+            "ios": "./assets/icons/night.png",
+            "android": {
+              "foregroundImage": "./assets/icons/night-foreground.png",
+              "backgroundImage": "./assets/icons/night-background.png",
+              "monochromeImage": "./assets/icons/night-monochrome.png",
+              "backgroundColor": "#2E3557"
+            }
+          },
+          {
+            "name": "SundayBest",
+            "ios": "./assets/icons/sunday.png",
+            "android": {
+              "foregroundImage": "./assets/icons/sunday-foreground.png",
+              "backgroundImage": "./assets/icons/sunday-background.png",
+              "monochromeImage": "./assets/icons/sunday-monochrome.png",
+              "backgroundColor": "#C9A227"
+            }
+          },
+          {
+            "name": "Doorman",
+            "ios": "./assets/icons/doorman.png",
+            "android": {
+              "foregroundImage": "./assets/icons/doorman-foreground.png",
+              "backgroundImage": "./assets/icons/doorman-background.png",
+              "monochromeImage": "./assets/icons/doorman-monochrome.png",
+              "backgroundColor": "#5E3A4E"
+            }
+          }
+        ]
       ]
     ],
     "scheme": "hobodoro",

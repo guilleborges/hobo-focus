@@ -177,10 +177,10 @@ Scene is ~430x320dp; keep the important stuff in the middle 360dp (phones crop t
 | Bottle-cap coin | `assets/ui/cap_coin.png` (+ `cap_coin_large.png` 288x288 for rewards) | 72x72 | yes |
 | Letter background | `assets/ui/cardboard_letter.png` | 1080x1440 | yes (torn edges) |
 | Wax seal | `assets/ui/cap_seal.png` | 180x180 | yes |
-| App icon | `assets/icon.png` | 1024x1024 | no (bg `#F4ECDD`) |
-| Adaptive icon foreground | `assets/android-icon-foreground.png` | 1024x1024 | yes |
-| Adaptive icon background | `assets/android-icon-background.png` | 1024x1024 | no (flat `#F4ECDD` or subtle sky) |
-| Adaptive icon monochrome | `assets/android-icon-monochrome.png` | 1024x1024 | yes, white shape only |
+| App icon (+ 3 Pro alternates) | `assets/icons/<id>.png` (`classic`, `night`, `sunday`, `doorman`; made by `scripts/art/gen_icons.py`) | 1024x1024 | no |
+| Adaptive icon foreground | `assets/icons/<id>-foreground.png` | 1024x1024 | yes (keep inside the 66 dp safe circle) |
+| Adaptive icon background | `assets/icons/<id>-background.png` | 1024x1024 | no |
+| Adaptive icon monochrome | `assets/icons/<id>-monochrome.png` | 1024x1024 | yes, white shape only |
 | Splash image | `assets/splash-icon.png` | 1024x1024 | yes (shown on `#F4ECDD`) |
 | Play Store icon | `store/play_icon_512.png` | 512x512 | no |
 | Play feature graphic | `store/feature_graphic.png` | 1024x500 | no (JPG/PNG, no alpha) |

@@ -2,7 +2,7 @@
 
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
@@ -10,6 +10,7 @@ import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
 import { activeName } from '../state/buddy';
 import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette } from '../state/looks';
+import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
 
 // Small helpers for the settings card
@@ -36,6 +37,27 @@ export default function SettingsScreen() {
     if (!pro && id !== 'park') return setClub(true);
     if (!pro) return; // free users already see the park colors: keep the saved Pro palette for later
     set({ palette: id });
+  };
+
+  // App icon (Pro). Saved now; the launcher switches when the app goes to the background (useAppIconSync).
+  const appIcon = shownAppIcon(state);
+  const pickIcon = (id: AppIconId) => {
+    if (focusing || id === appIcon) return;
+    if (!pro && id !== 'classic') return setClub(true);
+    if (!canSetAppIcon(state, id)) return; // ex-Pro tapping Classic: already shown, keep the saved choice
+    const apply = () => {
+      set({ appIcon: id, appIconNoticeSeen: true });
+      if (Platform.OS === 'android') ToastAndroid.show(`New portrait goes up when you leave the app.`, ToastAndroid.SHORT);
+    };
+    if (state.settings.appIconNoticeSeen) return apply();
+    Alert.alert(
+      'A new portrait',
+      `${activeName(state)} is changing his portrait. It goes up when you leave the app. Your home screen shortcut may move or vanish for a moment (some phones also close Hobodoro); find Hobodoro in your app list.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Change it', onPress: apply },
+      ],
+    );
   };
 
   // "Your photo" (Pro): pick + crop, copy into the app folder, then drop the old copy.
@@ -274,6 +296,44 @@ export default function SettingsScreen() {
           })}
         </View>
         {!pro && <Text style={styles.muted}>Palettes marked 🧐 are Pro. Park Bench is always free.</Text>}
+
+        {/* App icon (Pro, Phase 3b). Needs our own build: Expo Go hides it. */}
+        {appIconsAvailable() && (
+          <>
+            <Text style={styles.label}>App icon</Text>
+            <Text style={styles.muted}>Choose the portrait on your home screen.</Text>
+            <View style={[styles.swatches, focusing && styles.off]}>
+              {APP_ICON_IDS.map((id) => {
+                const on = appIcon === id;
+                const locked = !pro && id !== 'classic';
+                return (
+                  <Pressable
+                    key={id}
+                    style={styles.iconTile}
+                    disabled={focusing}
+                    onPress={() => pickIcon(id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on, disabled: focusing }}
+                    accessibilityLabel={`${APP_ICON_INFO[id].name} app icon${locked ? ', Pro' : ''}`}
+                  >
+                    <View style={[styles.iconFrame, { borderColor: on ? C.ink : 'transparent' }]}>
+                      <Image source={ICON_THUMBS[id]} style={styles.iconImg} />
+                      {locked && (
+                        <View style={styles.swatchPro}>
+                          <Text style={styles.swatchProText}>🧐</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.swatchName, on && styles.swatchNameOn]} numberOfLines={2}>
+                      {APP_ICON_INFO[id].name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {!pro && <Text style={styles.muted}>Icons marked 🧐 are Pro. Classic is always free.</Text>}
+          </>
+        )}
       </View>
 
       {/* Sir Reginald's Private Club: soft paywall for Pro looks (never during focus) */}
@@ -285,7 +345,7 @@ export default function SettingsScreen() {
             <Text style={styles.muted}>
               {isDevBuild()
                 ? 'Pro (testing): close this and flip the Pro (testing) switch above.'
-                : 'Members (Pro) get custom backgrounds, every palette and wallpapers without the watermark. Memberships open soon. The park stays free.'}
+                : 'Members (Pro) get custom backgrounds, every palette, app icons and wallpapers without the watermark. Memberships open soon. The park stays free.'}
             </Text>
             <Pressable style={[styles.sheetBtn]} onPress={() => setClub(false)} accessibilityRole="button">
               <Text style={styles.sheetBtnText}>Maybe later</Text>
@@ -321,6 +381,14 @@ export default function SettingsScreen() {
     </ScrollView>
   );
 }
+
+// Small previews of the app icons (made by scripts/art/gen_icons.py)
+const ICON_THUMBS: Record<AppIconId, number> = {
+  classic: require('../../assets/icons/classic-thumb.png'),
+  night: require('../../assets/icons/night-thumb.png'),
+  sunday: require('../../assets/icons/sunday-thumb.png'),
+  doorman: require('../../assets/icons/doorman-thumb.png'),
+};
 
 const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
@@ -365,4 +433,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   swatchProText: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
   swatchName: { marginTop: 4, fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center' },
   swatchNameOn: { color: C.ink, fontWeight: '800' },
+  iconTile: { width: '22%', alignItems: 'center' },
+  iconFrame: { borderRadius: 40, borderWidth: 3, padding: 2 },
+  iconImg: { width: 56, height: 56, borderRadius: 28 },
 });

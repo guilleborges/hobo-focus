@@ -51,7 +51,7 @@ describe('migrate v5 -> v6', () => {
   it('old v5 save gets the default look and the ongoing note on', () => {
     const s = migrate(v5);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(6);
     expect(s.settings).toMatchObject({ palette: 'park', bgUri: null, ongoingNotif: true, focusMin: 30, strict: true });
     expect(s.caps).toBe(12);
   });

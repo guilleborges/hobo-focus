@@ -81,6 +81,7 @@ jest.mock('react-native-android-widget', () => {
     ImageWidget: none,
     registerWidgetTaskHandler: jest.fn(),
     requestWidgetUpdate: jest.fn(() => Promise.resolve()),
+    requestWidgetUpdateById: jest.fn(() => Promise.resolve()),
     getWidgetInfo: jest.fn(() => Promise.resolve([])),
   };
 });

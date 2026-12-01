@@ -52,15 +52,24 @@ export function updateWidgets(s: Pick<State, 'active' | 'activeBuddy' | 'hoboNam
   const key = widgetKey(model);
   if (key === lastKey) return;
   lastKey = key;
-  try {
-    const { HoboWidget } = require('./HoboWidget') as typeof import('./HoboWidget');
-    w.requestWidgetUpdate({
-      widgetName: WIDGET_NAME,
-      renderWidget: (info) => React.createElement(HoboWidget, { model, width: info.width, height: info.height }),
-    }).catch(() => {
-      lastKey = null; // try again next time
-    });
-  } catch {
-    lastKey = null;
-  }
+  drawAll(w, model).catch(() => {
+    if (lastKey === key) lastKey = null; // try again next time
+  });
+}
+
+// Not requestWidgetUpdate(): in react-native-android-widget 0.26.0 it draws inside an async forEach
+// nobody waits for, so a drawing error escapes our .catch (unhandled rejection) and the widget is
+// never retried. Drawing each widget by id keeps every step inside the promise we catch.
+async function drawAll(w: WidgetLib, model: ReturnType<typeof widgetModel>): Promise<void> {
+  const { HoboWidget } = require('./HoboWidget') as typeof import('./HoboWidget');
+  const widgets = await w.getWidgetInfo(WIDGET_NAME);
+  await Promise.all(
+    widgets.map((info) =>
+      w.requestWidgetUpdateById({
+        widgetName: WIDGET_NAME,
+        widgetId: info.widgetId,
+        renderWidget: (i) => React.createElement(HoboWidget, { model, width: i.width, height: i.height }),
+      }),
+    ),
+  );
 }

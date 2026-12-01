@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 
 import { useStore } from '../state/store';
 import { useTimer } from '../state/timer';
-import { canStartFromLink, wantsStartFocus } from './deepLink';
+import { canStartFromLink, isEndedBreak, wantsStartFocus } from './deepLink';
 
 export default function WidgetStartLink() {
   const { start } = useLocalSearchParams<{ start?: string | string[] }>();
@@ -18,12 +18,23 @@ export default function WidgetStartLink() {
   const latest = useRef({ state, reward, startFocus });
   latest.current = { state, reward, startFocus };
 
+  // This link was already handled; reset once the router has cleared it (so the next tap works).
+  const handled = useRef(false);
+
   useEffect(() => {
-    if (!wantsStartFocus(start) || !state.loaded) return; // wait for the saved data
+    if (!wantsStartFocus(start)) {
+      handled.current = false;
+      return;
+    }
+    if (handled.current || !state.loaded) return; // wait for the saved data
     const { state: s, reward: r, startFocus: go } = latest.current;
+    // A break that ended while the app was closed is still saved until the timer clears it (a moment
+    // after opening). Keep the link and wait: this effect runs again when state.active changes.
+    if (isEndedBreak(s.active, Date.now())) return;
     if (canStartFromLink(s, !!r)) go();
+    handled.current = true;
     router.setParams({ start: undefined }); // handled: a later tap on the widget works again
-  }, [start, state.loaded]);
+  }, [start, state.loaded, state.active]);
 
   return null;
 }

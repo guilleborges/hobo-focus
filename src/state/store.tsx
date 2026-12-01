@@ -36,6 +36,7 @@ import { ANCHORS, AnchorId } from '../props/types';
 import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
 import { PaletteId, isPaletteId } from '../theme';
+import { AppIconId, isAppIconId } from './appIcon';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -88,6 +89,9 @@ export interface Settings {
   palette: PaletteId; // Pro; shown only while Pro (kept when Pro ends)
   bgUri: string | null; // Pro custom background (a copy in the app's document folder); null = the park
   ongoingNotif: boolean; // quiet "wakes up at 14:35" notification while focusing
+  // ---- Phase 3b: app icon ----
+  appIcon: AppIconId; // Pro; the launcher shows it only while Pro (kept when Pro ends)
+  appIconNoticeSeen: boolean; // the "your shortcut may move" note was shown once
 }
 
 export interface State {
@@ -126,7 +130,7 @@ export interface State {
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -153,6 +157,8 @@ export const initialState: State = {
     palette: 'park',
     bgUri: null,
     ongoingNotif: true,
+    appIcon: 'classic',
+    appIconNoticeSeen: false,
   },
   active: null,
   cycle: 0,
@@ -314,6 +320,10 @@ export function migrate(raw: unknown): State {
   s.settings.palette = isPaletteId(rs.palette) ? rs.palette : 'park';
   s.settings.bgUri = str(rs.bgUri);
   s.settings.ongoingNotif = typeof rs.ongoingNotif === 'boolean' ? rs.ongoingNotif : true;
+
+  // Version 6 -> 7: app icon (unknown -> Classic).
+  s.settings.appIcon = isAppIconId(rs.appIcon) ? rs.appIcon : 'classic';
+  s.settings.appIconNoticeSeen = rs.appIconNoticeSeen === true;
 
   s.schemaVersion = SCHEMA_VERSION;
   return s;
@@ -505,8 +515,11 @@ export function reducer(state: State, action: Action): State {
       if (state.active?.kind === 'focus') {
         delete changes.palette;
         delete changes.bgUri;
+        delete changes.appIcon;
       }
       if (changes.palette !== undefined && !isPaletteId(changes.palette)) delete changes.palette;
+      // App icon: known ids only; the Pro icons need Pro (free users keep any saved Pro choice)
+      if (changes.appIcon !== undefined && (!isAppIconId(changes.appIcon) || !isPro(state))) delete changes.appIcon;
       return { ...state, settings: { ...state.settings, ...changes } };
     }
     case 'BG_MISSING':
