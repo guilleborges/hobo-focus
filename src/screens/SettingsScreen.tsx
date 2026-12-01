@@ -1,7 +1,7 @@
 // Settings: timer options, notifications, hobo name, reset. Opens above the tabs (from the Log gear).
 
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { hasPermission } from '../state/notify';
@@ -34,10 +34,26 @@ export default function SettingsScreen() {
   const pickPalette = (id: PaletteId) => {
     if (focusing) return;
     if (!pro && id !== 'park') return setClub(true);
+    if (!pro) return; // free users already see the park colors: keep the saved Pro palette for later
     set({ palette: id });
   };
 
   // "Your photo" (Pro): pick + crop, copy into the app folder, then drop the old copy.
+  // The picker can stay open a long time (a focus session may auto-start meanwhile and the reducer
+  // then refuses the new photo), so which file to delete is decided only after the reducer answered.
+  const pendingBg = useRef<{ next: string; old: string | null } | null>(null);
+  const [bgTick, setBgTick] = useState(0);
+  useEffect(() => {
+    const p = pendingBg.current;
+    if (!p) return;
+    pendingBg.current = null;
+    if (state.settings.bgUri === p.next) {
+      if (p.old && p.old !== p.next) deleteBackground(p.old); // accepted: drop the old copy
+    } else {
+      deleteBackground(p.next); // refused: keep the old photo, drop the new copy
+    }
+  }, [bgTick, state.settings.bgUri]);
+
   const pickPhoto = async () => {
     if (focusing || picking) return;
     if (!pro) return setClub(true);
@@ -46,10 +62,11 @@ export default function SettingsScreen() {
       const old = state.settings.bgUri;
       const res = await pickBackground();
       if (res.kind === 'picked') {
+        pendingBg.current = { next: res.uri, old };
         set({ bgUri: res.uri });
-        if (old && old !== res.uri) deleteBackground(old);
+        setBgTick((n) => n + 1);
       } else if (res.kind === 'error') {
-        Alert.alert('Hmm', 'No room on the bench for that one. Free up some space and try again.');
+        Alert.alert("Photo didn't make it", `${activeName(state)} couldn't carry that one over. Try another photo, or free up some phone storage.`);
       }
     } finally {
       setPicking(false);
@@ -141,7 +158,7 @@ export default function SettingsScreen() {
         <Toggle
           label="Show the timer in notifications"
           k="ongoingNotif"
-          hint="A quiet note with the time Sir Reginald wakes up."
+          hint={`A quiet note in your notification bar showing when ${activeName(state)} wakes up.`}
           disabled={!state.settings.notifications}
         />
         {state.settings.notifications && state.notifAsked && !notifAllowed && (
@@ -185,7 +202,7 @@ export default function SettingsScreen() {
         </Pressable>
 
         <Text style={styles.label}>Background</Text>
-        <Text style={styles.muted}>Sir Reginald is willing to relocate. Temporarily. For the view.</Text>
+        <Text style={styles.muted}>{`${activeName(state)} is willing to relocate. Temporarily. For the view.`}</Text>
         <View style={[styles.chips, { marginTop: 8 }, focusing && styles.off]}>
           <Pressable
             style={[styles.chip, !photo && styles.chipOn]}
@@ -193,9 +210,9 @@ export default function SettingsScreen() {
             onPress={backToPark}
             accessibilityRole="button"
             accessibilityState={{ selected: !photo }}
-            accessibilityLabel={photo ? 'Return to the estate' : 'The park'}
+            accessibilityLabel="The park"
           >
-            <Text style={[styles.chipText, !photo && { color: C.onAccent }]}>{photo ? 'Return to the estate' : 'The park'}</Text>
+            <Text style={[styles.chipText, !photo && { color: C.onAccent }]}>The park</Text>
           </Pressable>
           <Pressable
             style={[styles.chip, styles.chipRow, !!photo && styles.chipOn]}
@@ -216,7 +233,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={styles.label}>Palette</Text>
-        <Text style={styles.muted}>Redecorate the club.</Text>
+        <Text style={styles.muted}>Repaint the app. The park refuses to change colors.</Text>
         <View style={[styles.swatches, focusing && styles.off]}>
           {PALETTE_IDS.map((id) => {
             const p = PALETTES[id];
@@ -256,7 +273,7 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        {!pro && <Text style={styles.muted}>🧐 Pro palettes. Park Bench is always free.</Text>}
+        {!pro && <Text style={styles.muted}>Palettes marked 🧐 are Pro. Park Bench is always free.</Text>}
       </View>
 
       {/* Sir Reginald's Private Club: soft paywall for Pro looks (never during focus) */}
@@ -266,7 +283,9 @@ export default function SettingsScreen() {
             <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
             <Text style={styles.sheetBody}>Members only. The doorman is a pigeon, but he is very strict.</Text>
             <Text style={styles.muted}>
-              {isDevBuild() ? 'Pro (testing): turn it on below to try custom backgrounds and palettes.' : 'Memberships open soon. The park stays free.'}
+              {isDevBuild()
+                ? 'Pro (testing): close this and flip the Pro (testing) switch above.'
+                : 'Members (Pro) get custom backgrounds, every palette and wallpapers without the watermark. Memberships open soon. The park stays free.'}
             </Text>
             <Pressable style={[styles.sheetBtn]} onPress={() => setClub(false)} accessibilityRole="button">
               <Text style={styles.sheetBtnText}>Maybe later</Text>

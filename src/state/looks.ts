@@ -71,3 +71,22 @@ export function backgroundExists(uri: string): boolean {
     return false;
   }
 }
+
+/**
+ * Deletes leftover copies in the backgrounds folder (anything that isn't the current photo).
+ * Leftovers can appear if the app closed between copying a new photo and dropping the old one.
+ * Run once at startup, after the saved data loaded.
+ */
+export function cleanOrphanBackgrounds(keep: string | null) {
+  try {
+    const dir = new Directory(Paths.document, BG_FOLDER);
+    if (!dir.exists) return;
+    // Compare by file name only, so a small difference in how the path is written never deletes the real photo
+    const keepName = keep ? fileName(keep) : null;
+    for (const item of dir.list()) {
+      if (item instanceof File && fileName(item.uri) !== keepName) deleteBackground(item.uri);
+    }
+  } catch {}
+}
+
+const fileName = (uri: string) => decodeURIComponent(uri.split('/').pop() ?? '');

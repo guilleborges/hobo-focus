@@ -3,7 +3,7 @@
 // (off-screen views on Android sometimes don't draw). ui-designer polishes the composition.
 
 import { router } from 'expo-router';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { TimeOfDay, timeOfDay } from '../art/SceneArt';
 import { Circle, Defs, G, LinearGradient, Path, Rect, Stop, Svg } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { activeBuddy, activeName } from '../state/buddy';
 import { onDuty, shownBackground } from '../state/looks';
 import { isPro, visibleProps } from '../state/pro';
 import { useStore } from '../state/store';
-import { WALLPAPER, captureWallpaper, deleteTemp, saveToGallery, shareImage } from '../state/wallpaper';
+import { WALLPAPER, captureWallpaper, cleanSharedLeftover, deleteTemp, keepSharedCapture, saveToGallery, shareImage } from '../state/wallpaper';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 
 const TIMES: { id: TimeOfDay; label: string }[] = [
@@ -126,11 +126,18 @@ export default function WallpaperScreen() {
   const prevH = (prevW * WALLPAPER.height) / WALLPAPER.width;
   const skyH = prevH * SKY_SHARE;
 
-  /** Runs one capture job (save or share). Ignores taps while busy; always cleans up the temp file. */
-  const run = async (job: (uri: string) => Promise<void>) => {
+  // A capture shared last time may still be in the cache: clean it now
+  useEffect(() => cleanSharedLeftover(), []);
+
+  /**
+   * Runs one capture job (save or share). Ignores taps while busy. The temp file is deleted at the end,
+   * except a shared one (the other app may still be reading it): that one is deleted later.
+   */
+  const run = async (job: (uri: string) => Promise<void>, keepAfter = false) => {
     if (busyRef.current || focusing) return;
     busyRef.current = true;
     setBusy(true);
+    cleanSharedLeftover(); // the last shared capture is surely done by now
     let uri: string | null = null;
     try {
       uri = await captureWallpaper(previewRef);
@@ -139,7 +146,8 @@ export default function WallpaperScreen() {
     } catch {
       Alert.alert('Oops', BRUSH_DROPPED);
     } finally {
-      deleteTemp(uri);
+      if (keepAfter && uri) keepSharedCapture(uri);
+      else deleteTemp(uri);
       busyRef.current = false;
       setBusy(false);
     }
@@ -148,21 +156,24 @@ export default function WallpaperScreen() {
   const share = () =>
     run(async (uri) => {
       if (!(await shareImage(uri, 'Share the portrait'))) Alert.alert('Oops', BRUSH_DROPPED);
-    });
+    }, true);
 
   const save = () =>
     run(async (uri) => {
       const result = await saveToGallery(uri);
       if (result === 'saved') {
-        Alert.alert('Framed and hung in your gallery.', "To set it: open Gallery, tap the picture, then 'Set as wallpaper'.");
+        Alert.alert(
+          'Framed and hung in your gallery.',
+          "To use it: open Photos or Gallery, tap the portrait, then ⋮ > 'Set as wallpaper' (in Google Photos: 'Use as').",
+        );
       } else if (result === 'denied') {
         Alert.alert('No gallery access', 'Without permission the portrait can\'t go in your gallery. You can still share it.', [
-          { text: 'Cancel', style: 'cancel' },
+          { text: 'Not now', style: 'cancel' },
           { text: 'Share instead', onPress: () => setTimeout(share, 0) },
         ]);
       } else if (result === 'blocked') {
         Alert.alert('No gallery access', 'To save portraits, allow photos for Hobodoro in your phone settings. Or share it instead.', [
-          { text: 'Cancel', style: 'cancel' },
+          { text: 'Not now', style: 'cancel' },
           { text: 'Open settings', onPress: () => Linking.openSettings().catch(() => {}) },
           { text: 'Share instead', onPress: () => setTimeout(share, 0) },
         ]);
@@ -180,6 +191,7 @@ export default function WallpaperScreen() {
         </Pressable>
       </View>
       <Text style={styles.title}>Commission a portrait</Text>
+      {!pro && <Text style={styles.hint}>Free portraits come signed by the artist. 🧐 Pro portraits come unsigned.</Text>}
 
       <View style={styles.chips}>
         {TIMES.map((t) => (
@@ -214,7 +226,7 @@ export default function WallpaperScreen() {
           backgroundUri={photo}
         />
         {!pro && (
-          <Text style={[styles.watermark, { fontSize: Math.max(8, prevH * 0.02), right: prevW * 0.045, bottom: prevH * 0.018 }]}>Hobodoro</Text>
+          <Text style={[styles.watermark, { fontSize: Math.max(8, prevH * 0.03), right: prevW * 0.045, bottom: prevH * 0.018 }]}>Hobodoro</Text>
         )}
       </View>
 

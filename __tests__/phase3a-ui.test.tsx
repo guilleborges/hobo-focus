@@ -83,8 +83,8 @@ describe('always-visible timer note', () => {
   );
   const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
   const dismiss = Notifications.dismissNotificationAsync as jest.Mock;
-  const ongoingPosts = () => schedule.mock.calls.map((c) => c[0]).filter((r) => r.identifier === ONGOING_ID);
-  const timeUpPosts = () => schedule.mock.calls.map((c) => c[0]).filter((r) => r.identifier !== ONGOING_ID && r.trigger?.type === 'date');
+  const ongoingPosts = () => schedule.mock.calls.map((c) => c[0]).filter((r) => r.content?.data?.ongoing === true);
+  const timeUpPosts = () => schedule.mock.calls.map((c) => c[0]).filter((r) => r.trigger?.type === 'date');
   const dismissedOngoing = () => dismiss.mock.calls.filter((c) => c[0] === ONGOING_ID).length;
 
   async function setup(saved: Record<string, any> = {}) {
@@ -257,19 +257,20 @@ describe('WallpaperScreen', () => {
     await act(async () => shareBtn!.onPress!());
     await advance(10);
     expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/capture.png', expect.objectContaining({ mimeType: 'image/png' }));
-    expect(deleted.filter((u) => u === 'file:///tmp/capture.png').length).toBe(2);
+    // The shared copy is kept for the other app (cleaned on the next capture / screen open)
+    expect(deleted.filter((u) => u === 'file:///tmp/capture.png').length).toBe(1);
     view.unmount();
   });
 
-  it('share: opens the share sheet and deletes the temp file (no gallery permission asked)', async () => {
-    const deleted = trackDeletes();
+  it('share: opens the share sheet, keeps the temp file for now (no gallery permission asked)', async () => {
     spyAlerts();
-    const view = await renderScreen(<WallpaperScreen />);
+    const view = await renderScreen(<WallpaperScreen />); // (cleans the previous test's leftover share)
+    const deleted = trackDeletes();
     await fireEvent.press(screen.getByText('Share'));
     await flush();
     expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/capture.png', expect.anything());
     expect(MediaLibrary.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(deleted).toContain('file:///tmp/capture.png');
+    expect(deleted).not.toContain('file:///tmp/capture.png');
     view.unmount();
   });
 
@@ -351,7 +352,7 @@ describe('Settings background picker', () => {
     view.unmount();
   });
 
-  it('Pro: copy fails -> old background kept, "no room" message', async () => {
+  it('Pro: copy fails -> old background kept, "didn\'t make it" message', async () => {
     picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///picker/new.jpg' }] });
     jest.spyOn(require('expo-file-system').File.prototype, 'copy').mockRejectedValueOnce(new Error('full'));
     const alerts = spyAlerts();
@@ -359,14 +360,14 @@ describe('Settings background picker', () => {
     await fireEvent.press(screen.getByLabelText('Your photo'));
     await flush();
     expect(latest.settings.bgUri).toBe(BG);
-    expect(alerts.at(-1)?.msg).toMatch(/No room on the bench/);
+    expect(alerts.at(-1)?.title).toBe("Photo didn't make it");
     view.unmount();
   });
 
-  it('"Return to the estate" -> park again, file deleted', async () => {
+  it('"The park" -> park again, file deleted', async () => {
     const view = await renderScreen(<SettingsScreen />, { entitlements: PRO, settings: { bgUri: BG } });
     const deleted = trackDeletes();
-    await fireEvent.press(screen.getByLabelText('Return to the estate'));
+    await fireEvent.press(screen.getByLabelText('The park'));
     await flush();
     expect(latest.settings.bgUri).toBeNull();
     expect(deleted).toEqual([BG]);

@@ -11,12 +11,13 @@ export const ONGOING_ID = 'hobodoro-ongoing';
 
 // If the app is open, don't show a banner: the in-app reward pops up instead.
 // The always-visible timer note is the exception: it always goes in the list (never as a banner),
-// or it would never appear, since it's posted while the app is open.
+// or it would never appear, since it's posted while the app is open. It is recognised by its
+// data tag, not its id: the focus "time's up" note shares its id (so it replaces the sticky note).
 export function setupNotifications() {
   try {
     Notifications.setNotificationHandler({
       handleNotification: async (n) => {
-        if (n?.request?.identifier === ONGOING_ID) {
+        if (n?.request?.content?.data?.ongoing === true) {
           return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
         }
         const inApp = AppState.currentState === 'active';
@@ -57,7 +58,7 @@ export async function showOngoing(title: string, body: string): Promise<boolean>
     await ensureOngoingChannel();
     await Notifications.scheduleNotificationAsync({
       identifier: ONGOING_ID,
-      content: { title, body, sticky: true, autoDismiss: false, sound: false },
+      content: { title, body, sticky: true, autoDismiss: false, sound: false, data: { ongoing: true } },
       trigger: { channelId: ONGOING_CHANNEL }, // no date = show now
     });
     return true;
@@ -93,11 +94,16 @@ export async function askPermission(): Promise<boolean> {
   }
 }
 
-/** Schedules one notification. Returns its id, or null if it failed. */
-export async function scheduleAt(date: number, title: string, body: string): Promise<string | null> {
+/**
+ * Schedules one notification. Returns its id, or null if it failed.
+ * `identifier` (optional): a fixed id. A notification with the same id replaces the one shown,
+ * so the focus "time's up" uses ONGOING_ID to replace the sticky "wakes up at" note when it fires.
+ */
+export async function scheduleAt(date: number, title: string, body: string, identifier?: string): Promise<string | null> {
   try {
     await ensureChannel();
     return await Notifications.scheduleNotificationAsync({
+      ...(identifier ? { identifier } : {}),
       content: { title, body },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
     });

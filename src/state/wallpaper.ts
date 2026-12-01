@@ -56,3 +56,19 @@ export function deleteTemp(uri: string | null) {
     if (f.exists) f.delete();
   } catch {}
 }
+
+// A shared capture can't be deleted right after shareAsync: on Android the receiving app may
+// still be reading it. So it is kept, and deleted the next time the screen opens or captures.
+let sharedLeftover: string | null = null;
+
+/** Remembers a shared capture, to delete later (see cleanSharedLeftover). */
+export function keepSharedCapture(uri: string) {
+  if (sharedLeftover && sharedLeftover !== uri) deleteTemp(sharedLeftover);
+  sharedLeftover = uri;
+}
+
+/** Deletes the last shared capture (if any). */
+export function cleanSharedLeftover() {
+  deleteTemp(sharedLeftover);
+  sharedLeftover = null;
+}

@@ -12,7 +12,7 @@ import { FAIL_LINES, SUCCESS_LINES, pickLine } from '../data/quotes';
 import { COUNTUP_MIN_SUCCESS_MIN, MAX_COUNTED_MIN, PAUSES_PER_SESSION, keepGoingCaps, sessionCaps } from '../data/tuning';
 import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns, fitLine } from './buddy';
-import { askPermission, cancel, cancelAll, hasPermission, hideOngoing, scheduleAt, showOngoing } from './notify';
+import { ONGOING_ID, askPermission, cancel, cancelAll, hasPermission, hideOngoing, scheduleAt, showOngoing } from './notify';
 import { ActiveTimer, State, reducer, useStore } from './store';
 
 const GRACE_MS = 10_000; // how long you can leave the app before the hobo gets kicked off
@@ -84,10 +84,10 @@ function wantedNotif(s: State) {
   const name = activeName(s);
   const p = activePronouns(s);
   const key = `${a.kind}-${a.startedAt}-${a.endsAt}`;
-  if (a.kind === 'break') return { key, date: a.endsAt, title: "Break's over.", body: 'The bench misses you.' };
+  if (a.kind === 'break') return { key, focus: false, date: a.endsAt, title: "Break's over.", body: 'The bench misses you.' };
   if (s.settings.strict)
-    return { key, date: a.endsAt, title: `${name} is waiting!`, body: `Time's up. ${p.He}'s guarding your loot on the bench. Come collect it.` };
-  return { key, date: a.endsAt, title: `${name} has awoken.`, body: `${p.He} found something for you.` };
+    return { key, focus: true, date: a.endsAt, title: `${name} is waiting!`, body: `Time's up. ${p.He}'s guarding your loot on the bench. Come collect it.` };
+  return { key, focus: true, date: a.endsAt, title: `${name} has awoken.`, body: `${p.He} found something for you.` };
 }
 
 /** A clock time in the phone's own format (14:35 or 2:35 PM). */
@@ -348,7 +348,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         if (have) await cancel(have.id);
         notifRef.current = null;
         if (want && want.date > Date.now() && (await hasPermission())) {
-          const id = await scheduleAt(want.date, want.title, want.body);
+          // Focus uses the sticky note's id, so the time's-up replaces it even if the app is asleep or closed
+          const id = await scheduleAt(want.date, want.title, want.body, want.focus ? ONGOING_ID : undefined);
           if (id) notifRef.current = { id, key: want.key };
         }
         dispatch({ type: 'SET_NOTIF', notif: notifRef.current });

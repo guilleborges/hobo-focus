@@ -10,7 +10,7 @@ import AchievementModal from '../components/AchievementModal';
 import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { activeName } from '../state/buddy';
-import { backgroundExists, shownPalette } from '../state/looks';
+import { backgroundExists, cleanOrphanBackgrounds, shownPalette } from '../state/looks';
 import { onNotificationTap, setupNotifications } from '../state/notify';
 import { globalPopups } from '../state/popups';
 import { StoreProvider, useStore } from '../state/store';
@@ -40,6 +40,7 @@ function Shell() {
     if (!state.loaded || checkedBg.current) return;
     checkedBg.current = true;
     const uri = state.settings.bgUri;
+    cleanOrphanBackgrounds(uri); // drop leftover copies (app closed mid-swap)
     if (uri && !backgroundExists(uri)) {
       dispatch({ type: 'BG_MISSING' });
       if (Platform.OS === 'android') ToastAndroid.show(`Your background photo went missing, so ${activeName(state)} is back in the park.`, ToastAndroid.LONG);
