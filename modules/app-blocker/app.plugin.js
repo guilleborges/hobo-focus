@@ -2,7 +2,8 @@
 // Adds to AndroidManifest.xml, each only once (running it twice changes nothing):
 // - permissions: PACKAGE_USAGE_STATS (special access the user grants in phone Settings),
 //   FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE (Android 14+), POST_NOTIFICATIONS
-// - <queries> for the launcher intent, so we can list apps WITHOUT QUERY_ALL_PACKAGES
+// - <queries> for the launcher, home and Settings intents, so we can list apps and find the
+//   phone's launcher/Settings WITHOUT QUERY_ALL_PACKAGES
 // - the BlockerService, typed "specialUse" with the required subtype property
 // No AccessibilityService, no QUERY_ALL_PACKAGES, no SYSTEM_ALERT_WINDOW.
 
@@ -22,6 +23,32 @@ const PERMISSIONS = [
 
 const MAIN = 'android.intent.action.MAIN';
 const LAUNCHER = 'android.intent.category.LAUNCHER';
+const HOME = 'android.intent.category.HOME';
+const SETTINGS = 'android.settings.SETTINGS';
+const QUERY_INTENTS = [
+  { action: MAIN, category: LAUNCHER },
+  { action: MAIN, category: HOME },
+  { action: SETTINGS, category: null },
+];
+
+/** Adds <intent><action/><category/></intent> to <queries> unless an intent with exactly that action+category is there. */
+function addQueryIntent(queries, action, category) {
+  const exists = queries.some((q) =>
+    (q.intent || []).some((i) => {
+      const cats = (i.category || []).map((c) => c.$ && c.$['android:name']);
+      return (
+        (i.action || []).some((a) => a.$ && a.$['android:name'] === action) &&
+        (category ? cats.includes(category) : cats.length === 0)
+      );
+    }),
+  );
+  if (exists) return;
+  const q = queries[0];
+  q.intent = q.intent || [];
+  const intent = { action: [{ $: { 'android:name': action } }] };
+  if (category) intent.category = [{ $: { 'android:name': category } }];
+  q.intent.push(intent);
+}
 
 /** Pure transform on the manifest JSON (xml2js shape used by @expo/config-plugins). Exported for tests. */
 function addBlockerToManifest(androidManifest) {
@@ -40,21 +67,12 @@ function addBlockerToManifest(androidManifest) {
     if (p.ignoreProtected) entry.$['tools:ignore'] = 'ProtectedPermissions';
   }
 
-  // <queries><intent><action MAIN/><category LAUNCHER/></intent></queries>
+  // <queries>: on Android 11+ the app can only "see" apps matching these intents (no QUERY_ALL_PACKAGES).
+  // LAUNCHER: list apps to block. HOME + SETTINGS: find the phone's launcher and Settings app so
+  // protectedPackages() can keep them off the block list.
   manifest.queries = manifest.queries || [];
   if (manifest.queries.length === 0) manifest.queries.push({});
-  const hasLauncherQuery = manifest.queries.some((q) =>
-    (q.intent || []).some(
-      (i) =>
-        (i.action || []).some((a) => a.$ && a.$['android:name'] === MAIN) &&
-        (i.category || []).some((c) => c.$ && c.$['android:name'] === LAUNCHER),
-    ),
-  );
-  if (!hasLauncherQuery) {
-    const q = manifest.queries[0];
-    q.intent = q.intent || [];
-    q.intent.push({ action: [{ $: { 'android:name': MAIN } }], category: [{ $: { 'android:name': LAUNCHER } }] });
-  }
+  for (const q of QUERY_INTENTS) addQueryIntent(manifest.queries, q.action, q.category);
 
   // The service
   const app = (manifest.application || [])[0];

@@ -31,18 +31,19 @@ export default function BlockerDisclosureScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <ScreenHeader title="Block apps while focusing" sub={`${name} guards the bench gate. Here's exactly what that takes.`} />
       <View style={styles.card}>
-        <Text style={styles.h}>What Hobodoro reads</Text>
+        <Text style={styles.h}>What Hobodoro can see</Text>
         <Text style={styles.p}>• The list of apps on your phone, so you can choose which ones to block.</Text>
-        <Text style={styles.p}>• Which app is open on your screen, only while a focus session is running. Never during breaks or when no session runs.</Text>
+        <Text style={styles.p}>• Which app is open on your screen, only during a focus session (including while it's paused). It stops when the session ends. Never during breaks or when no session is on.</Text>
 
         <Text style={styles.h}>Why</Text>
         <Text style={styles.p}>When you open an app from your block list during focus, Hobodoro brings you back to the bench.</Text>
 
         <Text style={styles.h}>What happens to it</Text>
-        <Text style={styles.p}>Nothing leaves your phone. Hobodoro doesn't save which apps you open, and doesn't send or share it with anyone.</Text>
+        <Text style={styles.p}>Nothing leaves your phone. Hobodoro only saves the list of apps you chose to block, on this phone. It doesn't keep a record of which apps you open, and doesn't send or share anything with anyone.</Text>
 
         <Text style={styles.h}>The permission</Text>
         <Text style={styles.p}>Android calls this "Usage access". After you agree, your phone's Usage access screen opens: find Hobodoro and turn it on.</Text>
+        <Text style={styles.p}>While blocking, Hobodoro shows a notification so you always know it's on.</Text>
 
         <Text style={styles.h}>Turning it off</Text>
         <Text style={styles.p}>Switch the blocker off in Hobodoro's Settings any time, and remove Usage access in your phone's Settings.</Text>

@@ -70,7 +70,7 @@ export default function BlockerAppsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Apps to block" sub={`Chosen: ${blocker.list.length}. ${activeName(state)} turns them away during focus.`} />
+      <ScreenHeader title="Apps to block" sub={`${blocker.list.length} chosen. ${activeName(state)} turns them away during focus.`} />
       {focusing && <Text style={styles.warn}>{`${activeName(state)} is on duty. The list is locked until the session ends.`}</Text>}
       <TextInput
         style={styles.input}
@@ -80,6 +80,7 @@ export default function BlockerAppsScreen() {
         placeholderTextColor={C.inkSoft}
         accessibilityLabel="Find an app"
       />
+      <Text style={styles.muted}>Phone, Settings and Hobodoro can't be blocked.</Text>
       {apps === null ? (
         <ActivityIndicator color={C.accent} style={{ marginTop: 24 }} />
       ) : (
@@ -87,7 +88,7 @@ export default function BlockerAppsScreen() {
           data={shown}
           keyExtractor={(a) => a.packageName}
           initialNumToRender={20}
-          ListEmptyComponent={<Text style={styles.muted}>No apps found.</Text>}
+          ListEmptyComponent={<Text style={styles.muted}>No apps match that name.</Text>}
           renderItem={({ item }) => {
             const on = blocker.list.includes(item.packageName);
             return (

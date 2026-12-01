@@ -24,7 +24,7 @@ export default function BlockedScreen() {
       <View style={styles.card}>
         <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} width={180} />
         <Text style={styles.title} accessibilityRole="header">
-          The bench is waiting.
+          {`Not on ${activeName(state)}'s watch.`}
         </Text>
         <Text style={styles.body}>{`${activeName(state)} has reviewed ${app} and found it beneath you.`}</Text>
         <Pressable style={styles.btn} onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Back to the bench">

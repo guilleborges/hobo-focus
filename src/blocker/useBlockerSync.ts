@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ToastAndroid } from 'react-native';
 
-import { activeName, activePronouns } from '../state/buddy';
+import { activeName } from '../state/buddy';
 import type { State } from '../state/store';
 import { BlockerTexts, blockerAvailable, hasUsageAccess, isBlockingRunning, protectedPackages, startBlocking, stopBlocking } from './native';
 import { blockerPlan, sessionWantsBlocking } from './rules';
@@ -17,8 +17,8 @@ export function blockerTexts(s: Pick<State, 'activeBuddy' | 'hoboName'>): Blocke
   return {
     ongoingTitle: 'The bench is guarded.',
     ongoingBody: `${name} is keeping your distractions outside until the session ends.`,
-    alertTitle: `${name} noticed you opened {app}`,
-    alertBody: 'The bench is waiting. {app} can wait too.',
+    alertTitle: '{app} is off-limits during focus',
+    alertBody: `${name} has escorted you back to the bench. {app} will keep.`,
     ongoingChannel: 'App blocker',
     alertChannel: 'Blocked app alerts',
   };
@@ -26,7 +26,7 @@ export function blockerTexts(s: Pick<State, 'activeBuddy' | 'hoboName'>): Blocke
 
 /** Shown when Usage access was turned off while the blocker is on. */
 export const accessLostNote = (s: Pick<State, 'activeBuddy' | 'hoboName'>) =>
-  `${activeName(s)} lost ${activePronouns(s).his} view of the park gate. Turn Usage access back on to keep blocking apps.`;
+  `${activeName(s)} lost the view of the park gate, so apps aren't blocked this session. Turn Usage access back on in Settings after you finish.`;
 
 export function useBlockerSync(state: State): void {
   const lastKey = useRef<string | null>(null); // which plan the service is running (null = stopped)
@@ -42,6 +42,16 @@ export function useBlockerSync(state: State): void {
     });
     return () => sub.remove();
   }, []);
+
+  // Leaving (root layout unmounted, e.g. app reload): never leave the service guarding with nobody listening.
+  useEffect(
+    () => () => {
+      if (!blockerAvailable()) return;
+      if (lastKey.current !== null || isBlockingRunning()) stopBlocking();
+      lastKey.current = null;
+    },
+    [],
+  );
 
   const { loaded, active, activeBuddy, hoboName } = state;
   const { blocker, maxPauseMin } = state.settings;

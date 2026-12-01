@@ -2,9 +2,9 @@
 
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { Alert, AppState, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
-import { hasPermission } from '../state/notify';
+import { askPermission, hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
 import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
@@ -110,7 +110,10 @@ export default function SettingsScreen() {
   useEffect(() => {
     if (!blockerAvailable()) return;
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') setUsageAccess(hasUsageAccess());
+      if (st === 'active') {
+        setUsageAccess(hasUsageAccess());
+        hasPermission().then(setNotifAllowed); // may have been turned on/off in phone settings
+      }
     });
     return () => sub.remove();
   }, []);
@@ -118,7 +121,14 @@ export default function SettingsScreen() {
     if (focusing) return;
     if (on && !blocker.disclosureAccepted) return router.push('/blocker-setup'); // disclosure first, always
     dispatch({ type: 'SETTINGS', settings: { blocker: { ...blocker, enabled: on } } });
+    if (on) hasPermission().then(setNotifAllowed); // the "blocked app" alert needs notifications
     if (on && !hasUsageAccess()) openUsageAccessSettings();
+  };
+  // Ask for notifications; if Android won't show the prompt any more, open the phone settings.
+  const fixBlockerNotifs = async () => {
+    const ok = await askPermission();
+    setNotifAllowed(ok);
+    if (!ok) Linking.openSettings().catch(() => {});
   };
   const chooseApps = () => router.push(blocker.disclosureAccepted ? '/blocker-apps' : '/blocker-setup');
 
@@ -379,13 +389,18 @@ export default function SettingsScreen() {
             <Pressable style={styles.row} onPress={chooseApps} accessibilityRole="button" accessibilityLabel="Choose apps to block">
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>Choose apps</Text>
-                <Text style={styles.muted}>{blocker.list.length === 0 ? 'None chosen yet.' : `${blocker.list.length} chosen.`}</Text>
+                <Text style={styles.muted}>{blocker.list.length === 0 ? 'None chosen yet, so nothing gets blocked.' : `${blocker.list.length} chosen.`}</Text>
               </View>
               <Text style={styles.chev}>›</Text>
             </Pressable>
             {blocker.enabled && blocker.disclosureAccepted && !usageAccess && (
               <Pressable disabled={focusing} onPress={() => openUsageAccessSettings()} accessibilityRole="button" accessibilityLabel="Turn on Usage access">
                 <Text style={styles.warn}>Usage access is off, so nothing gets blocked. Tap to turn it on for Hobodoro.</Text>
+              </Pressable>
+            )}
+            {blocker.enabled && blocker.disclosureAccepted && !notifAllowed && (
+              <Pressable onPress={fixBlockerNotifs} accessibilityRole="button" accessibilityLabel="Turn on notifications">
+                <Text style={styles.warn}>{`Without notifications, ${activeName(state)} can't tap you on the shoulder. Tap to turn them on for Hobodoro.`}</Text>
               </Pressable>
             )}
           </>

@@ -1,7 +1,8 @@
 // Runs ONLY during a focus session. About once a second it asks UsageStatsManager which app is in
 // front; if it's on the block list, it brings Hobodoro forward on hobodoro://blocked. If Android
 // refuses that (background activity start limits), it posts a heads-up notification instead.
-// Stops itself at endsAt, when Usage access is turned off, or when the app's task is removed.
+// Stops itself at endsAt or when Usage access is turned off. Swiping the app away stops it too:
+// the manifest declares it android:stopWithTask="true" (app.plugin.js), so Android does that for us.
 package expo.modules.appblocker
 
 import android.app.Notification
@@ -118,11 +119,6 @@ class BlockerService : Service() {
     return START_NOT_STICKY
   }
 
-  override fun onTaskRemoved(rootIntent: Intent?) {
-    finish() // app swiped away: the session is over anyway
-    super.onTaskRemoved(rootIntent)
-  }
-
   override fun onDestroy() {
     handler.removeCallbacks(tick)
     running = false
@@ -231,8 +227,8 @@ class BlockerService : Service() {
       openIntent(pkg),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-    val title = (texts["alertTitle"] ?: "Noticed you opened {app}").replace("{app}", label)
-    val body = (texts["alertBody"] ?: "The bench is waiting. {app} can wait too.").replace("{app}", label)
+    val title = (texts["alertTitle"] ?: "{app} is blocked during focus").replace("{app}", label)
+    val body = (texts["alertBody"] ?: "Back to your focus session.").replace("{app}", label)
     val n = builder(CHANNEL_ALERT)
       .setContentTitle(title)
       .setContentText(body)
@@ -258,7 +254,7 @@ class BlockerService : Service() {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
     return builder(CHANNEL_ONGOING)
-      .setContentTitle(texts["ongoingTitle"] ?: "The bench is guarded.")
+      .setContentTitle(texts["ongoingTitle"] ?: "App blocker is on")
       .setContentText(texts["ongoingBody"] ?: "Blocked apps stay closed until the session ends.")
       .setOngoing(true)
       .apply { if (pi != null) setContentIntent(pi) }
