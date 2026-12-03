@@ -17,7 +17,13 @@
         "monochromeImage": "./assets/icons/classic-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.guilleborges.hobodoro"
+      "package": "com.guilleborges.hobodoro",
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -103,6 +109,17 @@
     "scheme": "hobodoro",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "030b46bd-2805-4dd3-b9b0-4c58ddd195bd"
+      }
+    },
+    "owner": "guilleborges26"
   }
 }
