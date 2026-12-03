@@ -67,7 +67,7 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - [x] **Phase 2.6 (interactive props):** data-driven props placed in the scene that the hobo uses (poses, lines, sounds), 1 free teaser + Pro props, `isPro` entitlement with a "Pro (testing)" toggle in Settings (spec: `docs/specs/interactive-props.md`)
 - [x] **Provisional art:** hand-drawn-style SVG for 6 buddies x 14 poses, park (day/sunset/night), bench, all decor, props and boxes (phone check: `docs/qa/art.md`)
 - [x] **Phase 3A (Expo Go):** wallpaper export, custom photo background (Pro), 5 color palettes (Pro), sticky end-time timer notification (spec `docs/specs/phase-3a.md`, phone check `docs/qa/phase-3a.md`)
-- [~] **Phase 3B (development build):** EAS dev build setup (`docs/dev-build.md`), home screen widget, alternate app icons (Pro) on `main`; app blocker (local module `modules/app-blocker`, UsageStats, NOT Accessibility) on branch `feature/app-blocker` until its Kotlin compiles in an EAS build. Waiting for the owner's phone test (`docs/qa/phase-3b.md`)
+- [~] **Phase 3B (development build):** EAS dev build setup (`docs/dev-build.md`), home screen widget, alternate app icons (Pro) on `main`; app blocker (local module `modules/app-blocker`, UsageStats, NOT Accessibility) on branch `feature/app-blocker` until its Kotlin compiles in an EAS build. Widget + icons VERIFIED on the owner's phone (2026-12-03); app blocker still waiting for its phone test (`docs/qa/phase-3b.md` Part C)
 - [ ] **Phase 3C:** floating overlay timer (only if the sticky notification isn't enough)
 - [ ] **Phase 4:** Focus Together rooms and cloud sync (backend), Pro subscription and paid items (Google Play Billing), real illustrations, Play Store release
 
