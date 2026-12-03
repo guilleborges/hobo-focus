@@ -77,3 +77,4 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - Align `docs/specs/interactive-props.md` wording with the shipped copy — product-manager
 - App blocker: confirm on a real phone whether Android lets Hobodoro come to the front (A) or only the notification works (B); decide next steps from that — product-manager
 - Play Store listing needs a privacy policy covering usage data (app blocker) — product-manager
+- eas init added broad storage/media permissions (READ/WRITE_EXTERNAL_STORAGE, READ_MEDIA_IMAGES) to app.json; review before Play release (photo policy) — expo-react-native-expert
