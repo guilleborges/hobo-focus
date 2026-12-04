@@ -85,3 +85,8 @@ jest.mock('react-native-android-widget', () => {
     getWidgetInfo: jest.fn(() => Promise.resolve([])),
   };
 });
+// Phase 3b: app blocker (local native module, dev builds only). Default: not in the app (like Expo Go).
+// A test can make it "available" with loadAppBlocker.mockReturnValue({...}) + _resetBlockerForTests().
+jest.mock('./modules/app-blocker', () => ({
+  loadAppBlocker: jest.fn(() => null),
+}));

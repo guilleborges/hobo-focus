@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon for the app blocker: a park bench (white on transparent, as Android requires). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M3,6h18v3H3z M3,11h18v3H3z M5,14h2v5H5z M17,14h2v5h-2z M2,15.5h20v1.5H2z" />
+</vector>

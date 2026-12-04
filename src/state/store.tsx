@@ -37,6 +37,7 @@ import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
 import { PaletteId, isPaletteId } from '../theme';
 import { AppIconId, isAppIconId } from './appIcon';
+import { BlockerSettings, DEFAULT_BLOCKER, cleanBlocker } from '../blocker/rules';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -92,6 +93,8 @@ export interface Settings {
   // ---- Phase 3b: app icon ----
   appIcon: AppIconId; // Pro; the launcher shows it only while Pro (kept when Pro ends)
   appIconNoticeSeen: boolean; // the "your shortcut may move" note was shown once
+  // ---- Phase 3b: app blocker (Free) ----
+  blocker: BlockerSettings; // locked while focusing
 }
 
 export interface State {
@@ -130,7 +133,7 @@ export interface State {
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -159,6 +162,7 @@ export const initialState: State = {
     ongoingNotif: true,
     appIcon: 'classic',
     appIconNoticeSeen: false,
+    blocker: DEFAULT_BLOCKER,
   },
   active: null,
   cycle: 0,
@@ -324,6 +328,9 @@ export function migrate(raw: unknown): State {
   // Version 6 -> 7: app icon (unknown -> Classic).
   s.settings.appIcon = isAppIconId(rs.appIcon) ? rs.appIcon : 'classic';
   s.settings.appIconNoticeSeen = rs.appIconNoticeSeen === true;
+
+  // Version 7 -> 8: app blocker (off, empty list, disclosure not accepted).
+  s.settings.blocker = cleanBlocker(rs.blocker);
 
   s.schemaVersion = SCHEMA_VERSION;
   return s;
@@ -516,7 +523,9 @@ export function reducer(state: State, action: Action): State {
         delete changes.palette;
         delete changes.bgUri;
         delete changes.appIcon;
+        delete changes.blocker; // no switching the blocker off (or editing the list) mid-session
       }
+      if (changes.blocker !== undefined) changes.blocker = cleanBlocker(changes.blocker);
       if (changes.palette !== undefined && !isPaletteId(changes.palette)) delete changes.palette;
       // App icon: known ids only; the Pro icons need Pro (free users keep any saved Pro choice)
       if (changes.appIcon !== undefined && (!isAppIconId(changes.appIcon) || !isPro(state))) delete changes.appIcon;

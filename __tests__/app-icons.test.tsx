@@ -101,7 +101,7 @@ describe('migrate v6 -> v7 (app icon)', () => {
     expect(s.settings.appIconNoticeSeen).toBe(false);
     expect(s.settings.focusMin).toBe(40);
     expect(s.caps).toBe(42);
-    expect(s.schemaVersion).toBe(7);
+    expect(s.schemaVersion).toBeGreaterThanOrEqual(7);
   });
 
   it('unknown or garbage icon -> Classic; a valid saved choice is kept', () => {

@@ -18,6 +18,7 @@ import { TimerProvider, useReward } from '../state/timer';
 import { useAppIconSync } from '../state/useAppIconSync';
 import { useComeBack } from '../state/useComeBack';
 import { useWidgetSync } from '../widget/useWidgetSync';
+import { useBlockerSync } from '../blocker/useBlockerSync';
 import { PALETTES, Palette, ThemeProvider, useTheme, useThemedStyles } from '../theme';
 
 setupNotifications();
@@ -31,6 +32,7 @@ function Shell() {
   useComeBack(); // new quests each day, weekly letter, achievement checks, sounds
   useWidgetSync(state); // home screen widget (dev/release builds only; Expo Go skips it)
   useAppIconSync(state); // Pro app icon: switched when the app goes to the background (Expo Go skips it)
+  useBlockerSync(state); // app blocker service: on during focus only (Expo Go skips it)
 
   // One pop-up at a time: reward first, then achievements, then the weekly letter (rules in state/popups.ts).
   const { showAchievements, letter } = globalPopups(state, !!reward);
