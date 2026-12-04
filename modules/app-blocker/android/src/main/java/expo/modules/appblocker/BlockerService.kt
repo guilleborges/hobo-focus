@@ -5,6 +5,12 @@
 // heads-up notification instead.
 // Stops itself at endsAt or when Usage access is turned off. Swiping the app away stops it too:
 // the manifest declares it android:stopWithTask="true" (app.plugin.js), so Android does that for us.
+// Safety rules (owner's phone, 2026-12-03: after "Close all", reopening Hobodoro closed it every time):
+// - stop() while a start is still on its way never calls stopService() (Android kills the whole app
+//   if a foreground service is stopped before startForeground()); it stops right after instead.
+// - usage events from before this service started are ignored;
+// - Hobodoro, the home screen, Settings, the dialer and the system UI are never treated as blocked;
+// - loop guard: more than MAX_BOUNCES bounces in BOUNCE_WINDOW_MS -> notification only.
 package expo.modules.appblocker
 
 import android.app.Notification
@@ -34,6 +40,9 @@ class BlockerService : Service() {
     private const val FALLBACK_AFTER_MS = 1500L // still in the blocked app this long after we tried: notify
     private const val RETRY_MS = 5000L
     private const val COOLDOWN_MS = 1800L // never bounce twice within this time (no loops)
+    private const val MAX_BOUNCES = 4 // at most this many bounces...
+    private const val BOUNCE_WINDOW_MS = 10_000L // ...within this time; after that, notification only
+    private val ALWAYS_ALLOWED = setOf("com.android.systemui", "android")
 
     private const val EXTRA_PACKAGES = "packages"
     private const val EXTRA_ENDS_AT = "endsAt"
@@ -43,6 +52,21 @@ class BlockerService : Service() {
     @Volatile
     var running = false
       private set
+
+    // startForegroundService() calls whose onStartCommand hasn't run yet, and a stop asked meanwhile.
+    private val lock = Any()
+    private var pendingStarts = 0
+    private var pendingSince = 0L
+    private var stopRequested = false
+    private const val PENDING_STALE_MS = 15_000L // a start that never arrived (Android refused it) stops counting
+
+    /** Called by onStartCommand right after startForeground(): true = a stop came in meanwhile, stop now. */
+    private fun startArrived(): Boolean = synchronized(lock) {
+      if (pendingStarts > 0) pendingStarts--
+      val stopNow = stopRequested && pendingStarts == 0
+      if (stopNow) stopRequested = false
+      stopNow
+    }
 
     /** Starts (or updates) the service. Returns false if Android refused (e.g. app in background). */
     fun start(ctx: Context, packages: List<String>, endsAtMs: Long, texts: Map<String, String>): Boolean {
@@ -55,15 +79,30 @@ class BlockerService : Service() {
         .putExtra(EXTRA_ENDS_AT, endsAtMs)
         .putStringArrayListExtra(EXTRA_TEXTS_KEYS, ArrayList(texts.keys))
         .putStringArrayListExtra(EXTRA_TEXTS_VALUES, ArrayList(texts.values))
+      synchronized(lock) {
+        stopRequested = false
+        pendingStarts++
+        pendingSince = System.currentTimeMillis()
+      }
       return try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(intent) else ctx.startService(intent)
         true
       } catch (e: Exception) {
+        synchronized(lock) { if (pendingStarts > 0) pendingStarts-- }
         false
       }
     }
 
     fun stop(ctx: Context) {
+      synchronized(lock) {
+        if (pendingStarts > 0 && System.currentTimeMillis() - pendingSince > PENDING_STALE_MS) pendingStarts = 0
+        if (pendingStarts > 0) {
+          // Not started yet: stopService() now would make Android kill the app. Stop right after startForeground().
+          stopRequested = true
+          running = false
+          return
+        }
+      }
       try {
         ctx.stopService(Intent(ctx, BlockerService::class.java))
       } catch (e: Exception) {}
@@ -83,6 +122,8 @@ class BlockerService : Service() {
   private var alerted = false
   private var lastTriggerAt = 0L // last bounce + alert (for the cooldown)
   private var pendingArrival = false // a blocked app came to the front and we haven't reacted yet
+  private var startedAt = 0L // when this service started: older usage events are ignored
+  private val bounceTimes = ArrayDeque<Long>() // recent bounces (loop guard)
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -103,7 +144,12 @@ class BlockerService : Service() {
         startForeground(ONGOING_ID, notif)
       }
     } catch (e: Exception) {
+      startArrived()
       finish()
+      return START_NOT_STICKY
+    }
+    if (startArrived()) {
+      finish() // stop() was called while this start was on its way
       return START_NOT_STICKY
     }
 
@@ -111,14 +157,19 @@ class BlockerService : Service() {
       finish() // restarted by the system without a session: nothing to guard
       return START_NOT_STICKY
     }
-    blocked = (intent.getStringArrayListExtra(EXTRA_PACKAGES) ?: arrayListOf()).filter { it != packageName }.toSet()
+    // Never block Hobodoro itself, the home screen, Settings, the dialer or the system UI (recents).
+    val never = protectedPackages(this).toSet() + ALWAYS_ALLOWED + packageName
+    blocked = (intent.getStringArrayListExtra(EXTRA_PACKAGES) ?: arrayListOf()).filter { it !in never }.toSet()
     endsAt = intent.getLongExtra(EXTRA_ENDS_AT, 0L)
     if (blocked.isEmpty() || System.currentTimeMillis() >= endsAt) {
       finish()
       return START_NOT_STICKY
     }
     running = true
-    if (lastEventAt == 0L) lastEventAt = System.currentTimeMillis() - 2000L
+    if (startedAt == 0L) {
+      startedAt = System.currentTimeMillis()
+      lastEventAt = startedAt // only what happens from now on counts (not the app that was open before)
+    }
     handler.removeCallbacks(tick)
     handler.post(tick)
     return START_NOT_STICKY
@@ -174,7 +225,7 @@ class BlockerService : Service() {
       bouncedAt = now
       lastTriggerAt = now
       alerted = false
-      if (!bringBack(fg)) {
+      if (tooManyBounces(now) || !bringBack(fg)) {
         alerted = true
         alert(fg)
       }
@@ -188,8 +239,16 @@ class BlockerService : Service() {
     }
     if (now - bouncedAt >= RETRY_MS) {
       bouncedAt = now
-      bringBack(fg)
+      if (!tooManyBounces(now)) bringBack(fg)
     }
+  }
+
+  /** Loop guard: true when we already bounced MAX_BOUNCES times in the last BOUNCE_WINDOW_MS. Else counts this one. */
+  private fun tooManyBounces(now: Long): Boolean {
+    while (bounceTimes.isNotEmpty() && now - bounceTimes.first() >= BOUNCE_WINDOW_MS) bounceTimes.removeFirst()
+    if (bounceTimes.size >= MAX_BOUNCES) return true
+    bounceTimes.addLast(now)
+    return false
   }
 
   /**
