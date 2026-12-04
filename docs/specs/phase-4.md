@@ -34,6 +34,7 @@ Rules for every part: AGENTS.md first (SDK 58 docs, `npx expo install`, config p
 - **Simple website** (free, e.g. GitHub Pages at the root of a user site): home page, **privacy policy**, terms, and later `app-ads.txt` (4C). It must be at the site **root**, so use `yourname.github.io`, not a sub-folder.
 - **Art decision (owner):** launch with the provisional art, or wait for real illustrations. Recommend **launch with provisional art**; real art is a free update later.
 - **Target audience: 18+ only** at launch. Under-13 would put us under the Families policy (only certified ad SDKs, stricter rules); 13-17 adds teen ad limits. Revisit "16+" later once ads are proven.
+- **Optional (owner decision): Spanish UI localization (es).** Recommended before launch, since the owner and the first testers are in Uruguay. i18n with `expo-localization` + simple string tables (English stays the default). Today the app UI is English-only, so the Spanish listing says so ("Nota: por ahora la app está en inglés."); remove that line if this ships.
 
 **Acceptance criteria**
 - [ ] `production` profile builds an `.aab` on EAS; `npm test` + typecheck pass.
@@ -97,7 +98,8 @@ Rules for every part: AGENTS.md first (SDK 58 docs, `npx expo install`, config p
 **Builder work**
 - `npx expo install react-native-google-mobile-ads`; add its config plugin with `androidAppId` in `app.json`. Builder **verifies** the current version supports SDK 58 / the new architecture before installing. Not in Expo Go: guard it, hide offers there (Pro "Club courtesy" still works).
 - Dev and preview builds use the library's **test ad unit IDs** (`TestIds.REWARDED`). Real IDs only in the `production` profile.
-- **Consent (Google UMP, built into the library):** on start (free users only) call `requestConsentInfoUpdate()`; before the first ad call `loadAndShowConsentFormIfRequired()`; only request ads when `canRequestAds()` is true. Settings > "Privacy choices" row appears only when `getPrivacyOptionsRequirementStatus()` says REQUIRED, and opens `showPrivacyOptionsForm()`.
+- **Consent (Google UMP, built into the library):** on start (free users only) call `requestConsentInfoUpdate()` and, where required, the consent form may show at start (`loadAndShowConsentFormIfRequired()`; call it again before the first ad if it wasn't shown); only request ads when `canRequestAds()` is true.
+- **Lazy ads SDK (planned behavior, privacy depends on it):** the Mobile Ads SDK (`mobileAds().initialize()`) starts **only on the user's first rewarded-offer tap** in that app run, never at app start, never for Pro. UMP at start is fine; the ads SDK itself is not. Settings > "Privacy choices" row appears only when `getPrivacyOptionsRequirementStatus()` says REQUIRED, and opens `showPrivacyOptionsForm()`.
 - Reward is granted **only** on the earned-reward event, once (guard against double taps and double events). Saved state: `rewarded: { day: string; count: number; crates: number }` via `migrate()`.
 - Ad didn't load in ~8 s, offline or no fill: "The sponsor is running late. Try later." No reward, no count used.
 - Sound: pause our music/background sounds while the video plays, resume after.
@@ -105,6 +107,7 @@ Rules for every part: AGENTS.md first (SDK 58 docs, `npx expo install`, config p
 **Acceptance criteria**
 - [ ] Unit tests: daily limits and midnight reset, +10 max, "no offer while a session is active", failed session has no offer, reward granted once, Pro claim without ads, migration.
 - [ ] Config test: plugin adds the app ID once; no banner/interstitial code anywhere (code-reviewer checks).
+- [ ] **Ads SDK starts lazily:** unit test + code review confirm `mobileAds().initialize()` (or any ad load) runs only after the first rewarded-offer tap; cold start of a free user calls UMP only; Pro never calls either ads function. (Privacy policy and Data safety rely on this.)
 - [ ] (phone, test ads) watch to the end → bonus; close early → nothing; airplane mode → friendly message; 4th offer of the day hidden.
 - [ ] (phone, EEA test geography via debug settings) consent form shows before the first ad; Privacy choices row reopens it.
 - [ ] (phone) Pro (testing) on: no video ever, "Club courtesy" claims work, same limits.
@@ -134,7 +137,7 @@ Rules for every part: AGENTS.md first (SDK 58 docs, `npx expo install`, config p
 **Data safety (draft; verify Play's current wording)**
 | Data | Collected/shared | Why | Notes |
 |---|---|---|---|
-| Device or other IDs (advertising ID) | Collected + shared (AdMob) | Advertising | Free users only; consent via UMP |
+| Device or other IDs | Collected + shared (AdMob), **Required** | App functionality, advertising | RevenueCat random app user ID at every start, all users; AdMob IDs only for free users who watch an ad (consent via UMP) |
 | App interactions, diagnostics, approximate location (from IP) | Collected (AdMob) | Advertising, fraud prevention | Per Google's AdMob data disclosure |
 | Purchase history, app user ID | Collected (RevenueCat, Google Play) | App functionality | Needed for Pro/restore |
 | Installed apps, app usage (blocker) | **Not collected**: processed on-device only, never leaves the phone | App functionality | Say it plainly in listing + policy |
@@ -152,7 +155,7 @@ Data encrypted in transit: yes (SDKs use HTTPS). Deletion request: explain that 
 
 ## Privacy summary
 - AdMob collects device identifiers and more → Data safety form, consent (UMP), privacy policy, `app-ads.txt`. Only free users who use offers; Pro users never load ads.
-- RevenueCat/Google Play: purchase history + an anonymous app user ID.
+- RevenueCat/Google Play: purchase history + a random app user ID; RevenueCat checks Pro at every app start for all users.
 - App blocker usage data **stays on the phone**. Nothing else leaves the phone until cloud sync (post-launch, needs a privacy policy update).
 
 ## Open decisions for the owner

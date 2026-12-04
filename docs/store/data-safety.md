@@ -26,13 +26,13 @@ Sources: [AdMob Play data disclosure](https://developers.google.com/admob/androi
 | Data type (Play wording) | Collected | Shared | Ephemeral? | Required or optional | Purposes | Who / why (note) |
 |---|---|---|---|---|---|---|
 | **Financial info > Purchase history** | Yes | No | No | **Required** | App functionality, Analytics | RevenueCat: receipts and active purchases so Pro unlocks and restores. RevenueCat is a service provider, so "Shared" = No (per RevenueCat's guide). |
-| **Device or other IDs** | Yes | **Yes** | No | **Optional** [CHECK] | Advertising or marketing, Analytics, Fraud prevention, security and compliance; App functionality (RevenueCat ID) | AdMob: advertising ID and app set ID. RevenueCat: random app user ID. AdMob data goes to Google for ads, so tick "Shared". |
+| **Device or other IDs** | Yes | **Yes** | No | **Required** | App functionality, Advertising or marketing, Analytics, Fraud prevention, security and compliance | RevenueCat app user ID created at startup for all users; AdMob IDs only for free users who watch an ad. (AdMob: advertising ID and app set ID, sent to Google for ads, so tick "Shared".) |
 | **Location > Approximate location** | Yes | **Yes** | No | **Optional** [CHECK] | Advertising or marketing, Analytics, Fraud prevention, security and compliance | AdMob derives it from the IP address. We never ask for location permission. |
 | **App activity > App interactions** | Yes | **Yes** | No | **Optional** [CHECK] | Advertising or marketing, Analytics, Fraud prevention, security and compliance | AdMob: ad taps, video views, app launches. |
 | **App info and performance > Crash logs** | Yes | **Yes** | No | **Optional** [CHECK] | Analytics, Fraud prevention, security and compliance | AdMob diagnostic data. |
 | **App info and performance > Diagnostics** | Yes | **Yes** | No | **Optional** [CHECK] | Analytics, Fraud prevention, security and compliance | AdMob: launch time, hang rate, energy use. |
 
-**"Optional" only holds if the AdMob SDK does NOT collect anything until the user chooses a video.** `phase-4.md` 4C: Pro users never start the ads SDK; free users get the UMP consent check at start, and ads load only when they tap an offer. Ask expo-react-native-expert to confirm the Mobile Ads SDK itself is initialized only on the first offer tap (UMP alone is fine at start). If the SDK starts on every launch for free users, change these rows to **Required**. Purchase history is always Required (RevenueCat runs at startup to check Pro). [CHECK RevenueCat: if it also sends IP / device model, Play usually doesn't need extra types for that; RevenueCat's guide lists only Purchase history.]
+**Why Device or other IDs is Required:** RevenueCat checks Pro at every app start for all users, using a random app user ID. **The other AdMob rows are "Optional" only because the ads SDK starts lazily:** `phase-4.md` 4C (planned behavior, now an acceptance criterion): Pro users never start the ads SDK; free users may see Google's UMP consent form at app start, but the Mobile Ads SDK itself starts only on the first rewarded-offer tap. If the final build starts the ads SDK on every launch, change those rows to **Required**. Purchase history is always Required (RevenueCat runs at startup to check Pro). [CHECK RevenueCat: if it also sends IP / device model, Play usually doesn't need extra types for that; RevenueCat's guide lists only Purchase history.]
 
 ### Not collected (leave unticked), with the reason
 
@@ -62,7 +62,7 @@ Sources: [AdMob Play data disclosure](https://developers.google.com/admob/androi
 ## 4. Before submitting: checklist
 - [ ] Final build's permissions match this file (run `npx expo config --type introspect` or check the build's manifest).
 - [ ] AdMob SDK version's disclosure page re-read (Google updates it per version).
-- [ ] AdMob starts lazily (for "Optional") or the rows are switched to Required.
+- [ ] AdMob starts lazily (4C acceptance criterion passed) so its rows stay "Optional"; otherwise switch them to Required. Device or other IDs stays Required either way (RevenueCat).
 - [ ] UMP consent form and "Privacy choices" option in Settings work.
 - [ ] Privacy policy published, URL pasted, [CONTACT EMAIL] and [DATE] filled.
 - [ ] When cloud sync or Focus Together rooms ship (later Phase 4), redo this form: they add personal info / user IDs / user content.
