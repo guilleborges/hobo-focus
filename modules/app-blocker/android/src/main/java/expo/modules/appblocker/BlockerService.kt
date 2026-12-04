@@ -8,6 +8,8 @@
 // Safety rules (owner's phone, 2026-12-03: after "Close all", reopening Hobodoro closed it every time):
 // - stop() while a start is still on its way never calls stopService() (Android kills the whole app
 //   if a foreground service is stopped before startForeground()); it stops right after instead.
+// - the service never stops itself while a newer start is on its way: finish() skips the stop when
+//   pendingStarts > 0 and uses stopSelf(lastStartId), which Android ignores if a newer start is queued.
 // - usage events from before this service started are ignored;
 // - Hobodoro, the home screen, Settings, the dialer and the system UI are never treated as blocked;
 // - loop guard: more than MAX_BOUNCES bounces in BOUNCE_WINDOW_MS -> notification only.
@@ -93,20 +95,25 @@ class BlockerService : Service() {
       }
     }
 
+    /** True while a start is on its way (a start that never arrived stops counting after PENDING_STALE_MS). Call inside synchronized(lock). */
+    private fun startPending(): Boolean {
+      if (pendingStarts > 0 && System.currentTimeMillis() - pendingSince > PENDING_STALE_MS) pendingStarts = 0
+      return pendingStarts > 0
+    }
+
     fun stop(ctx: Context) {
+      running = false // isRunning() is false as soon as a stop is asked, even if it happens a bit later
       synchronized(lock) {
-        if (pendingStarts > 0 && System.currentTimeMillis() - pendingSince > PENDING_STALE_MS) pendingStarts = 0
-        if (pendingStarts > 0) {
+        if (startPending()) {
           // Not started yet: stopService() now would make Android kill the app. Stop right after startForeground().
           stopRequested = true
-          running = false
           return
         }
+        // Inside the lock, so a start() can't slip in between the check and the stop.
+        try {
+          ctx.stopService(Intent(ctx, BlockerService::class.java))
+        } catch (e: Exception) {}
       }
-      try {
-        ctx.stopService(Intent(ctx, BlockerService::class.java))
-      } catch (e: Exception) {}
-      running = false
     }
   }
 
@@ -124,10 +131,12 @@ class BlockerService : Service() {
   private var pendingArrival = false // a blocked app came to the front and we haven't reacted yet
   private var startedAt = 0L // when this service started: older usage events are ignored
   private val bounceTimes = ArrayDeque<Long>() // recent bounces (loop guard)
+  private var lastStartId = 0 // newest onStartCommand startId: stopSelf(lastStartId) never cancels a newer start
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    lastStartId = startId
     // Read the texts first (channel names and the ongoing note use them).
     if (intent != null) {
       val keys = intent.getStringArrayListExtra(EXTRA_TEXTS_KEYS) ?: arrayListOf()
@@ -135,6 +144,10 @@ class BlockerService : Service() {
       texts = keys.zip(values).toMap()
     }
     // Always call startForeground right away: Android kills a foreground-started service that doesn't.
+    // Every exit below (also the early ones) comes AFTER this call.
+    // If startForeground() itself throws (e.g. Android 12+ refusing a foreground start), we can't fix
+    // that from here: we just stop. Android may still report the missed startForeground (rare, and
+    // start() already returns false in the usual "app in background" case).
     createChannels()
     val notif = ongoingNotification()
     try {
@@ -185,12 +198,16 @@ class BlockerService : Service() {
   private fun finish() {
     handler.removeCallbacks(tick)
     running = false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      stopForeground(Service.STOP_FOREGROUND_REMOVE)
-    } else {
-      stopForeground(true)
+    synchronized(lock) {
+      // A newer start is on its way: don't stop, its onStartCommand decides (it calls startForeground first).
+      if (startPending()) return
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
+      } else {
+        stopForeground(true)
+      }
+      stopSelf(lastStartId) // Android ignores this if a newer start was already queued
     }
-    stopSelf()
   }
 
   private val tick = object : Runnable {

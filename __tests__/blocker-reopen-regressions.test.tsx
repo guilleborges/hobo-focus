@@ -9,9 +9,9 @@
 // not then call startForeground()"), before the debounced save of the failed session, so the
 // same thing happens on every open.
 //
-// Fix (JS, works with the current native build): never stop the service while a start is still
-// pending (service not running yet); wait until it is up, then stop. Native side: stop() during a
-// pending start is turned into "stop right after startForeground()" (BlockerService.kt).
+// Fix (native, one mechanism): BlockerService counts starts still on their way; stop() during a
+// pending start becomes "stop right after startForeground()", and the service never stops itself
+// while a newer start is queued (stopSelf(lastStartId)). JS just calls stopBlocking() directly.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -40,32 +40,42 @@ const MIN = 60_000;
 const STORAGE_KEY = 'hobodoro-state-v1';
 const IG = 'com.instagram.android';
 
-// A fake native module that behaves like Android: the service only "runs" once its
-// onStartCommand has happened (here: 100 ms after startBlocking, on the main thread).
-// Stopping it before that is the crash.
-const fake: Record<string, any> & { running: boolean; pendingStart: boolean; crashes: number } = {
+// A fake native module that behaves like Android + BlockerService.kt: the service only "runs" once
+// its onStartCommand has happened (here: 100 ms after startBlocking). Android kills the app if
+// stopService() happens before that (counted in `crashes`); the native guard defers such a stop.
+const fake: Record<string, any> & { running: boolean; pendingStart: boolean; stopRequested: boolean; pendingStarts: number; crashes: number } = {
   running: false,
   pendingStart: false,
+  stopRequested: false,
+  pendingStarts: 0,
   crashes: 0,
   hasUsageAccess: jest.fn(() => true),
   openUsageAccessSettings: jest.fn(() => true),
   listLaunchableApps: jest.fn(async () => []),
   protectedPackages: jest.fn(() => []),
   startBlocking: jest.fn(() => {
+    fake.stopRequested = false;
     fake.pendingStart = true;
+    fake.pendingStarts++;
     setTimeout(() => {
-      if (fake.pendingStart) {
-        fake.pendingStart = false;
-        fake.running = true;
-      }
+      // onStartCommand: startForeground() first, then honor a stop that came in meanwhile
+      // (only once no other start is still on its way, like BlockerService.startArrived()).
+      fake.pendingStarts--;
+      fake.pendingStart = fake.pendingStarts > 0;
+      if (fake.stopRequested && fake.pendingStarts === 0) {
+        fake.stopRequested = false;
+        fake.running = false;
+      } else if (!fake.stopRequested) fake.running = true;
     }, 100);
     return true;
   }),
   stopBlocking: jest.fn(() => {
-    if (fake.pendingStart) fake.crashes++; // stopService() before startForeground(): Android kills the app
-    fake.pendingStart = false;
-    fake.running = false;
-    return true;
+    fake.running = false; // isRunning is false as soon as a stop is asked
+    if (fake.pendingStart) {
+      fake.stopRequested = true; // native guard: stop right after startForeground()
+      return true;
+    }
+    return true; // real stopService(): only ever reached with no start pending (else `crashes` would count)
   }),
   isRunning: jest.fn((): boolean => fake.running),
   canDrawOverlays: jest.fn(() => true),
@@ -90,6 +100,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   fake.running = false;
   fake.pendingStart = false;
+  fake.stopRequested = false;
+  fake.pendingStarts = 0;
   fake.crashes = 0;
   (loadAppBlocker as jest.Mock).mockReturnValue(fake);
   _resetBlockerForTests();
@@ -207,14 +219,12 @@ describe('reopening after "Close all" during a blocked focus session', () => {
   it('closing the app while a start is pending still stops the service, safely', async () => {
     await saveKilledSession(false);
     const view = await coldStart();
-    fake.running = false;
-    fake.pendingStart = true; // as if onStartCommand hasn't run yet
-    setTimeout(() => {
-      fake.pendingStart = false;
-      fake.running = true;
-    }, 100);
+    fake.startBlocking(); // a start still on its way (onStartCommand hasn't run yet)
     views = views.filter((v) => v !== view);
     await act(async () => view.unmount());
+    // Unmount calls stopBlocking() directly; the native guard turns it into a deferred stop.
+    expect(fake.stopBlocking).toHaveBeenCalled();
+    expect(fake.running).toBe(false);
     expect(fake.crashes).toBe(0);
     await advance(3000);
     expect(fake.crashes).toBe(0);
@@ -259,6 +269,25 @@ describe('BlockerService.kt guards (source checks: Kotlin is compiled only in EA
   it('a stop during a pending start waits for startForeground() instead of stopService()', () => {
     expect(kt).toMatch(/pendingStarts/);
     expect(kt).toMatch(/stopRequested/);
+  });
+  it('never stops itself while a newer start is queued (stopSelf(lastStartId), pending check)', () => {
+    expect(kt).toMatch(/lastStartId = startId/);
+    expect(kt).toMatch(/stopSelf\(lastStartId\)/);
+    expect(kt).not.toMatch(/stopSelf\(\)/);
+    const finish = kt.slice(kt.indexOf('private fun finish()'), kt.indexOf('private val tick'));
+    expect(finish).toMatch(/synchronized\(lock\)[\s\S]*if \(startPending\(\)\) return[\s\S]*stopSelf\(lastStartId\)/);
+  });
+  it('stopService() happens inside the lock, and isRunning goes false as soon as a stop is asked', () => {
+    const stop = kt.slice(kt.indexOf('fun stop(ctx: Context)'), kt.indexOf('private val handler'));
+    expect(stop.indexOf('running = false')).toBeLessThan(stop.indexOf('synchronized(lock)'));
+    expect(stop.indexOf('synchronized(lock)')).toBeLessThan(stop.indexOf('stopService'));
+  });
+  it('every exit in onStartCommand comes after startForeground()', () => {
+    const osc = kt.slice(kt.indexOf('override fun onStartCommand'), kt.indexOf('override fun onDestroy'));
+    const firstFg = osc.indexOf('startForeground(ONGOING_ID');
+    expect(firstFg).toBeGreaterThan(0);
+    expect(osc.indexOf('finish()')).toBeGreaterThan(firstFg);
+    expect(osc.indexOf('return ')).toBeGreaterThan(firstFg);
   });
   it('ignores usage events from before the service started', () => {
     expect(kt).toMatch(/lastEventAt = startedAt/);

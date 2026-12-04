@@ -28,37 +28,13 @@ export function blockerTexts(s: Pick<State, 'activeBuddy' | 'hoboName'>): Blocke
 export const accessLostNote = (s: Pick<State, 'activeBuddy' | 'hoboName'>) =>
   `${activeName(s)} lost the view of the park gate, so apps aren't blocked this session. Turn Usage access back on in Settings after you finish.`;
 
-/**
- * How long after startBlocking() a stop must wait for the service to be really up.
- * Android kills the WHOLE APP if stopService() comes after startForegroundService() but before
- * the service called startForeground() (owner's phone, 2026-12-03: reopening after "Close all"
- * during a blocked session closed the app every time, because the strict-mode startup check
- * ended the session in the same instant the service was being started).
- */
-export const START_SETTLE_MS = 2000;
-const STOP_RETRY_MS = 200;
+// stopBlocking() is always safe to call, even right after startBlocking(): Android kills the WHOLE
+// APP if a foreground service is stopped before it called startForeground() (owner's phone,
+// 2026-12-03), so the native side counts starts still on their way and, if a stop comes in
+// meanwhile, stops right after startForeground() instead (BlockerService.kt). One mechanism, native.
 
 export function useBlockerSync(state: State): void {
   const lastKey = useRef<string | null>(null); // which plan the service is running (null = stopped)
-  const startedAt = useRef<number | null>(null); // last startBlocking() call (null = none pending)
-  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Stop the service, but never while a start is still on its way (see START_SETTLE_MS).
-  // Uses refs only, so any render's copy does the same thing (also from the unmount cleanup).
-  const cancelStop = () => {
-    if (stopTimer.current) clearTimeout(stopTimer.current);
-    stopTimer.current = null;
-  };
-  const stopSafely = () => {
-    cancelStop();
-    const since = startedAt.current;
-    if (since !== null && !isBlockingRunning() && Date.now() - since < START_SETTLE_MS) {
-      stopTimer.current = setTimeout(stopSafely, STOP_RETRY_MS); // try again once it is up
-      return;
-    }
-    startedAt.current = null;
-    stopBlocking();
-  };
   const cleaned = useRef(false);
   const notedFor = useRef<number | null>(null); // session we already showed the "access lost" note for
   const [frontTick, setFrontTick] = useState(0);
@@ -76,7 +52,7 @@ export function useBlockerSync(state: State): void {
   useEffect(
     () => () => {
       if (!blockerAvailable()) return;
-      if (lastKey.current !== null || stopTimer.current !== null || isBlockingRunning()) stopSafely();
+      if (lastKey.current !== null || isBlockingRunning()) stopBlocking();
       lastKey.current = null;
     },
     [],
@@ -94,12 +70,10 @@ export function useBlockerSync(state: State): void {
 
     if (!plan.run) {
       // First run after app start: stop anything a killed session may have left behind.
-      if (lastKey.current !== null || !cleaned.current) stopSafely();
+      if (lastKey.current !== null || !cleaned.current) stopBlocking();
       lastKey.current = null;
     } else if (plan.key !== lastKey.current || !isBlockingRunning()) {
-      cancelStop(); // guarding again: a stop that was waiting is no longer wanted
       const ok = startBlocking(plan.packages, plan.endsAt, blockerTexts({ activeBuddy, hoboName }));
-      if (ok) startedAt.current = Date.now();
       lastKey.current = ok ? plan.key : null; // refused (app in background): retried when the app is back in front
     }
     cleaned.current = true;
