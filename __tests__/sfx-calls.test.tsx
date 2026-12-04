@@ -112,7 +112,7 @@ describe('shop and stash sounds', () => {
     await seed({ caps: 500 });
     await withStore(<ShopScreen />);
     await screen.findByText('Leaky Tent');
-    await fireEvent.press(screen.getByText('120 🧢'));
+    await fireEvent.press(screen.getByText('120'));
     expect(sfx).toHaveBeenCalledWith('item_bought');
   });
 
@@ -121,7 +121,7 @@ describe('shop and stash sounds', () => {
     await seed({ caps: 500 });
     await withStore(<ShopScreen />);
     await screen.findByText('Leaky Tent');
-    await fireEvent.press(screen.getByText('120 🧢'));
+    await fireEvent.press(screen.getByText('120'));
     expect(sfx).not.toHaveBeenCalledWith('item_bought');
   });
 

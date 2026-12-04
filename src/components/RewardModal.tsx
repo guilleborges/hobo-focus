@@ -8,6 +8,7 @@ import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { useReward } from '../state/timer';
 import { Palette, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 export default function RewardModal() {
   const styles = useThemedStyles(makeStyles);
@@ -36,7 +37,7 @@ export default function RewardModal() {
           <Text style={styles.name}>{item.name}</Text>
           <Text style={[styles.rarity, { color: RARITY_COLORS[item.rarity] }]}>{item.rarity.toUpperCase()}</Text>
           <Text style={styles.blurb}>{item.blurb}</Text>
-          {caps > 0 && <Text style={styles.caps}>+{caps} 🧢 bottle caps</Text>}
+          {caps > 0 && <Text style={styles.caps}>+{caps} <CapIcon size={17} /> bottle caps</Text>}
 
           {success ? (
             <View style={{ width: '100%', gap: 10, marginTop: 18 }}>

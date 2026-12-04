@@ -11,6 +11,7 @@ import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 const PORTRAIT_ART_W = 120;
 
@@ -80,7 +81,7 @@ export default function BuddiesScreen() {
               </Pressable>
             ) : (
               <Pressable style={[styles.btn, state.caps < b.price && { opacity: 0.45 }]} onPress={() => buy(b)}>
-                <Text style={styles.btnText}>{b.price} 🧢</Text>
+                <Text style={styles.btnText}>{b.price} <CapIcon size={15} /></Text>
               </Pressable>
             )}
           </Pressable>

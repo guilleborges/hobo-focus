@@ -14,6 +14,7 @@ import { isPro, visibleProps } from '../state/pro';
 import { useStore } from '../state/store';
 import { WALLPAPER, captureWallpaper, cleanSharedLeftover, deleteTemp, keepSharedCapture, saveToGallery, shareImage } from '../state/wallpaper';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { ProBadge } from '../art/ui/Icons';
 
 const TIMES: { id: TimeOfDay; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -191,7 +192,7 @@ export default function WallpaperScreen() {
         </Pressable>
       </View>
       <Text style={styles.title}>Commission a portrait</Text>
-      {!pro && <Text style={styles.hint}>Free portraits come signed by the artist. 🧐 Pro portraits come unsigned.</Text>}
+      {!pro && <Text style={styles.hint}>Free portraits come signed by the artist. <ProBadge size={14} /> Pro portraits come unsigned.</Text>}
 
       <View style={styles.chips}>
         {TIMES.map((t) => (

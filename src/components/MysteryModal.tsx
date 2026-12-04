@@ -10,6 +10,7 @@ import { activePronouns } from '../state/buddy';
 import { findAnyDecor } from '../state/decor';
 import { useStore } from '../state/store';
 import { Palette, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 interface Props {
   box: MysteryBox;
@@ -42,7 +43,7 @@ export default function MysteryModal({ box, result, onClose }: Props) {
   const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] });
 
   let emoji = '❔';
-  let decorId: string | null = null; // decor prizes show their drawing; gifts and caps stay emoji
+  let decorId: string | null = null; // decor prizes show their drawing; gifts stay emoji, refunds show the cap
   let title = '';
   let line = '';
   let color: string = C.ink;
@@ -60,7 +61,6 @@ export default function MysteryModal({ box, result, onClose }: Props) {
     line = 'New decor! Already on display at the Spot.';
   } else {
     const d = findAnyDecor(result.decorId);
-    emoji = '🧢';
     title = `+${result.caps} bottle caps`;
     line = `You already own ${d?.name ?? 'that'}, so ${activePronouns(state).he} sold the spare one. Shrewd.`;
   }
@@ -81,6 +81,10 @@ export default function MysteryModal({ box, result, onClose }: Props) {
               {decorId ? (
                 <View style={styles.artBox}>
                   <DecorArt id={decorId} size={ART_SIZE} />
+                </View>
+              ) : result.kind === 'refund' ? (
+                <View style={styles.artBox}>
+                  <CapIcon size={Math.round(ART_SIZE * 0.7)} style={{ transform: [] }} />
                 </View>
               ) : (
                 <Text style={styles.big}>{emoji}</Text>

@@ -7,6 +7,7 @@ import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns } from '../state/buddy';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 export default function StashScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -47,7 +48,7 @@ export default function StashScreen() {
               </View>
               <Pressable style={styles.sell} onPress={() => sell(gift!.id, 1)}>
                 <Text style={styles.sellText}>Sell</Text>
-                <Text style={styles.sellPrice}>+{gift!.value} 🧢</Text>
+                <Text style={styles.sellPrice}>+{gift!.value} <CapIcon size={13} /></Text>
               </Pressable>
             </View>
           ))}
@@ -58,7 +59,7 @@ export default function StashScreen() {
               playSfx('item_sold');
             }}
           >
-            <Text style={styles.sellAllText}>Sell everything (+{totalValue} 🧢)</Text>
+            <Text style={styles.sellAllText}>Sell everything (+{totalValue} <CapIcon size={15} />)</Text>
           </Pressable>
         </>
       )}

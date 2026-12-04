@@ -38,7 +38,7 @@ it('Buddies screen lists every buddy, with the custom name for Sir Reginald', as
   expect(await screen.findByText('Lord Bob')).toBeTruthy();
   for (const b of BUDDIES.filter((x) => x.id !== 'reginald')) expect(screen.getByText(b.name)).toBeTruthy();
   expect(screen.getByText('On the bench')).toBeTruthy();
-  expect(screen.getByText('600 🧢')).toBeTruthy();
+  expect(screen.getByText('600')).toBeTruthy();
 });
 
 it('letter modal renders the letter and closes', async () => {

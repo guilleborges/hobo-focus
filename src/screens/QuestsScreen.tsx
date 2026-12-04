@@ -10,6 +10,7 @@ import { playSfx } from '../sound/sfx';
 import { QuestView, questViews } from '../state/progress';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
   const C = useTheme();
@@ -32,10 +33,10 @@ function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
       ) : v.done ? (
         <Pressable style={styles.claim} onPress={onClaim} accessibilityLabel={`Claim ${v.quest.reward} bottle caps`}>
           <Text style={styles.claimText}>Claim</Text>
-          <Text style={styles.claimCaps}>+{v.quest.reward} 🧢</Text>
+          <Text style={styles.claimCaps}>+{v.quest.reward} <CapIcon size={13} /></Text>
         </Pressable>
       ) : (
-        <Text style={styles.reward}>{v.quest.reward} 🧢</Text>
+        <Text style={styles.reward}>{v.quest.reward} <CapIcon size={15} /></Text>
       )}
     </View>
   );

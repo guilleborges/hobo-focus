@@ -8,6 +8,7 @@ import { playSfx } from '../sound/sfx';
 import { goalStatus } from '../state/progress';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 export default function GoalCard({ compact = false }: { compact?: boolean }) {
   const C = useTheme();
@@ -41,14 +42,14 @@ export default function GoalCard({ compact = false }: { compact?: boolean }) {
 
       {g.reached && !g.claimed && (
         <Pressable style={styles.claim} onPress={claim}>
-          <Text style={styles.claimText}>The board approves! Claim {g.reward} 🧢</Text>
+          <Text style={styles.claimText}>The board approves! Claim {g.reward} <CapIcon size={15} /></Text>
         </Pressable>
       )}
-      {g.claimed && <Text style={styles.muted}>The board (Kevin the pigeon) approves. Paid {g.reward} 🧢 this month.</Text>}
+      {g.claimed && <Text style={styles.muted}>The board (Kevin the pigeon) approves. Paid {g.reward} <CapIcon size={14} /> this month.</Text>}
 
       {!compact && (
         <>
-          {!g.reached && <Text style={styles.muted}>Reach it this month for {g.reward} 🧢. Resets on the 1st.</Text>}
+          {!g.reached && <Text style={styles.muted}>Reach it this month for {g.reward} <CapIcon size={14} />. Resets on the 1st.</Text>}
           <View style={styles.row}>
             <Pressable style={[styles.step, g.target <= min && styles.off]} disabled={g.target <= min} onPress={() => change(-step)} accessibilityLabel="Lower the goal">
               <Text style={styles.stepText}>−{step}</Text>

@@ -2,16 +2,19 @@
 
 import { Tabs } from 'expo-router/tabs';
 import React from 'react';
-import { Alert, Platform, Text, ToastAndroid } from 'react-native';
+import { Alert, Platform, ToastAndroid } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TabIcon, type TabIconName } from '../../art/ui/Icons';
 import { playSfx } from '../../sound/sfx';
 import { activeName } from '../../state/buddy';
 import { blocksTab } from '../../state/focusLock';
 import { useStore } from '../../state/store';
 import { useTheme } from '../../theme';
 
-// Emoji icons: fixed line height so the glyph can't push the label out of the bar.
-const icon = (emoji: string) => () => <Text style={{ fontSize: 22, lineHeight: 26, includeFontPadding: false }}>{emoji}</Text>;
+// Hand-drawn tab icons (src/art/ui): full color on a tinted pill when active, greyed when not.
+const icon =
+  (name: TabIconName) =>
+  ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
 
 const BAR_CONTENT = 60; // icon + label + breathing room, above the system nav area
 
@@ -51,11 +54,11 @@ export default function TabsLayout() {
         },
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Bench', tabBarIcon: icon('🪑') }} />
-      <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: icon('📝') }} />
-      <Tabs.Screen name="stash" options={{ title: 'Stash', tabBarIcon: icon('🎒') }} />
-      <Tabs.Screen name="spot" options={{ title: 'Spot', tabBarIcon: icon('📦') }} />
-      <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('📒') }} />
+      <Tabs.Screen name="index" options={{ title: 'Bench', tabBarIcon: icon('bench') }} />
+      <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: icon('tasks') }} />
+      <Tabs.Screen name="stash" options={{ title: 'Stash', tabBarIcon: icon('stash') }} />
+      <Tabs.Screen name="spot" options={{ title: 'Spot', tabBarIcon: icon('spot') }} />
+      <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: icon('log') }} />
     </Tabs>
   );
 }

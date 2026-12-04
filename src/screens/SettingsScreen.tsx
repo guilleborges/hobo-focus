@@ -13,6 +13,7 @@ import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette
 import { blockerAvailable, canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageAccessSettings } from '../blocker/native';
 import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
+import { ProBadge } from '../art/ui/Icons';
 
 // Small helpers for the settings card
 type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
@@ -279,8 +280,9 @@ export default function SettingsScreen() {
             {photo && <Image source={{ uri: photo }} style={styles.thumb} />}
             <Text style={[styles.chipText, !!photo && { color: C.onAccent }]}>{photo ? 'Change photo' : 'Your photo'}</Text>
             {!pro && (
-              <View style={styles.pro}>
-                <Text style={styles.proText}>🧐 Pro</Text>
+              <View style={[styles.pro, styles.proRow]}>
+                <ProBadge size={13} onColor style={styles.badgeFlat} />
+                <Text style={styles.proText}>Pro</Text>
               </View>
             )}
           </Pressable>
@@ -316,7 +318,7 @@ export default function SettingsScreen() {
                   </View>
                   {locked && (
                     <View style={styles.swatchPro}>
-                      <Text style={styles.swatchProText}>🧐</Text>
+                      <ProBadge size={14} style={styles.badgeFlat} />
                     </View>
                   )}
                 </View>
@@ -327,7 +329,7 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        {!pro && <Text style={styles.muted}>Palettes marked 🧐 are Pro. Park Bench is always free.</Text>}
+        {!pro && <Text style={styles.muted}>Palettes marked <ProBadge size={13} /> are Pro. Park Bench is always free.</Text>}
 
         {/* App icon (Pro, Phase 3b). Needs our own build: Expo Go hides it. */}
         {appIconsAvailable() && (
@@ -352,7 +354,7 @@ export default function SettingsScreen() {
                       <Image source={ICON_THUMBS[id]} style={styles.iconImg} />
                       {locked && (
                         <View style={styles.swatchPro}>
-                          <Text style={styles.swatchProText}>🧐</Text>
+                          <ProBadge size={14} style={styles.badgeFlat} />
                         </View>
                       )}
                     </View>
@@ -363,7 +365,7 @@ export default function SettingsScreen() {
                 );
               })}
             </View>
-            {!pro && <Text style={styles.muted}>Icons marked 🧐 are Pro. Classic is always free.</Text>}
+            {!pro && <Text style={styles.muted}>Icons marked <ProBadge size={13} /> are Pro. Classic is always free.</Text>}
           </>
         )}
       </View>
@@ -512,6 +514,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   thumb: { width: 28, height: 21, borderRadius: 4 },
   pro: { backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  proRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  badgeFlat: { transform: [] },
   proText: { color: C.onAccent, fontWeight: '800', fontSize: 11 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },
@@ -528,8 +532,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   swatchDots: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   swatchBtn: { width: 22, height: 9, borderRadius: 5 },
   swatchDot: { width: 9, height: 9, borderRadius: 5 },
-  swatchPro: { position: 'absolute', right: 3, bottom: 3, backgroundColor: C.cap, borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
-  swatchProText: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
+  swatchPro: { position: 'absolute', right: 3, bottom: 3, backgroundColor: C.card, borderColor: C.cap, borderWidth: 1.5, borderRadius: 10, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   swatchName: { marginTop: 4, fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center' },
   swatchNameOn: { color: C.ink, fontWeight: '800' },
   iconTile: { width: '22%', alignItems: 'center' },

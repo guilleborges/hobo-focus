@@ -96,7 +96,7 @@ describe('Spot Props section', () => {
   it('lists every prop; Pro props show a Pro badge and no Place button', async () => {
     const view = await openShop();
     for (const p of PROPS) expect(screen.getByText(p.name)).toBeTruthy();
-    expect(screen.getAllByText('🧐 Pro')).toHaveLength(LOCKED.length);
+    expect(screen.getAllByText('Pro')).toHaveLength(LOCKED.length);
     expect(screen.getAllByText('Place')).toHaveLength(1); // only the free prop
     view.unmount();
   });
@@ -128,7 +128,7 @@ describe('Spot Props section', () => {
     expect(screen.getByText('Resting until you rejoin the Club.')).toBeTruthy();
     view.unmount();
     const v2 = await openShop({ placedProps: { bench_right: 'harmonica' }, entitlements: { pro: true, source: 'dev' } });
-    expect(screen.queryByText('🧐 Pro')).toBeNull();
+    expect(screen.queryByText('Pro')).toBeNull();
     expect(screen.queryByText('Resting until you rejoin the Club.')).toBeNull();
     v2.unmount();
   });

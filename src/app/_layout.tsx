@@ -20,6 +20,7 @@ import { useComeBack } from '../state/useComeBack';
 import { useWidgetSync } from '../widget/useWidgetSync';
 import { useBlockerSync } from '../blocker/useBlockerSync';
 import { PALETTES, Palette, ThemeProvider, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 setupNotifications();
 
@@ -58,7 +59,8 @@ function Shell() {
       <View style={styles.topBar}>
         <Text style={styles.logo}>Hobodoro</Text>
         <View style={styles.caps}>
-          <Text style={styles.capsText}>🧢 {state.caps}</Text>
+          <CapIcon size={18} style={{ transform: [] }} />
+          <Text style={styles.capsText}>{state.caps}</Text>
         </View>
       </View>
 
@@ -105,6 +107,6 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   loading: { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
   logo: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -0.5 },
-  caps: { backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.line },
+  caps: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.line },
   capsText: { fontWeight: '800', color: C.ink },
 });

@@ -7,6 +7,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACHIEVEMENTS, Achievement } from '../data/achievements';
 import { useStore } from '../state/store';
 import { Palette, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 export default function AchievementModal() {
   const styles = useThemedStyles(makeStyles);
@@ -39,7 +40,7 @@ export default function AchievementModal() {
               ))}
             </View>
           )}
-          <Text style={styles.caps}>+{total} 🧢 bottle caps</Text>
+          <Text style={styles.caps}>+{total} <CapIcon size={17} /> bottle caps</Text>
           <Pressable style={styles.btn} onPress={collect}>
             <Text style={styles.btnText}>Collect</Text>
           </Pressable>

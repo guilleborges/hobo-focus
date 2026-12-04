@@ -6,6 +6,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon } from '../art/ui/Icons';
 
 export default function AchievementsScreen() {
   const C = useTheme();
@@ -27,7 +28,7 @@ export default function AchievementsScreen() {
               <Text style={styles.desc}>{a.description}</Text>
               <Text style={styles.muted}>{unlocked ? `Earned ${new Date(at).toLocaleDateString()}` : 'Not yet'}</Text>
             </View>
-            <Text style={[styles.reward, unlocked && { color: C.green }]}>{a.reward} 🧢</Text>
+            <Text style={[styles.reward, unlocked && { color: C.green }]}>{a.reward} <CapIcon size={15} /></Text>
           </View>
         );
       })}

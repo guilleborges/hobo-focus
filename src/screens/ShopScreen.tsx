@@ -19,6 +19,7 @@ import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } fr
 import { StoreAction, reducer, useStore } from '../state/store';
 import { isDevBuild } from '../state/devFlag';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { CapIcon, ProBadge } from '../art/ui/Icons';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 
@@ -176,7 +177,7 @@ export default function ShopScreen() {
             <MysteryArt id={box.id} size={64} />
             <Text style={styles.name}>{box.name}</Text>
             <Text style={styles.boxBlurb}>{box.blurb}</Text>
-            <Text style={styles.boxPrice}>{box.price} 🧢</Text>
+            <Text style={styles.boxPrice}>{box.price} <CapIcon size={15} /></Text>
           </Pressable>
         ))}
       </View>
@@ -216,7 +217,7 @@ export default function ShopScreen() {
             </View>
             {!owned ? (
               <Pressable style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]} onPress={() => buy(d)}>
-                <Text style={styles.btnText}>{d.price} 🧢</Text>
+                <Text style={styles.btnText}>{d.price} <CapIcon size={15} /></Text>
               </Pressable>
             ) : equipped ? (
               <Pressable
@@ -267,8 +268,9 @@ export default function ShopScreen() {
             </View>
             {!usable ? (
               <View style={styles.proCol}>
-                <View style={styles.pro}>
-                  <Text style={styles.proText}>🧐 Pro</Text>
+                <View style={[styles.pro, styles.proRow]}>
+                  <ProBadge size={15} onColor style={styles.badgeFlat} />
+                  <Text style={styles.proText}>Pro</Text>
                 </View>
                 {resting && !focusing && (
                   <Pressable hitSlop={8} onPress={() => removeProp(anchor)}>
@@ -402,6 +404,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   cardLocked: { opacity: 0.85 },
   proCol: { alignItems: 'center', gap: 6 },
   pro: { backgroundColor: C.cap, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  proRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  badgeFlat: { transform: [] },
   proText: { color: C.onAccent, fontWeight: '800' },
   removeSmall: { color: C.inkSoft, fontWeight: '700', fontSize: 12 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
