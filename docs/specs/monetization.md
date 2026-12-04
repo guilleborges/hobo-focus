@@ -2,7 +2,7 @@
 
 Owner: product-manager. Phase: **4** (real-money purchases need a development build + Google Play Billing).
 Builders: expo-react-native-expert (billing, state, gating), ui-designer (paywall, lock badges), game-developer (confirms economy section 5).
-Decisions already made with the owner: Pro subscription + a few one-time purchases. **No ads. Never sell mystery boxes or bottle-cap packs for real money.** Google Play only. RevenueCat for billing.
+Decisions already made with the owner: Pro subscription + a few one-time purchases. **Optional rewarded videos only** for free users (never during focus, never banners or interstitials); **"No ads" is a Pro perk.** **Never sell mystery boxes or bottle-cap packs for real money.** Google Play only. RevenueCat for billing. Launch plan, ads details and numbers: `phase-4.md`.
 
 ---
 
@@ -12,7 +12,8 @@ Decisions already made with the owner: Pro subscription + a few one-time purchas
 - **Never pay-to-focus.** Anything that helps you focus (timer modes, strict mode, app blocking, notifications) is free. Pro is comfort, cosmetics and insight.
 - **Earnable stays earnable.** Everything that costs caps today keeps costing caps only. Real money buys *separate* exclusive cosmetics, never caps, boxes, or shortcuts.
 - **Nothing free today becomes Pro.** Every feature already shipped in Phases 1–2 stays free forever (existing users never lose anything).
-- **Pro never touches the caps economy.** Pro users earn exactly the same caps as free users.
+- **Pro never touches the caps economy.** Pro users earn exactly the same caps as a free user who takes every rewarded offer (Pro claims the same offers with one tap, same daily limits, no video).
+- **Ads are always optional.** Only rewarded videos the user chooses to watch, for a small capped bonus. Never during a focus session, pause or countdown, never on the failure modal, never banners or interstitials.
 
 ---
 
@@ -30,6 +31,8 @@ Decisions already made with the owner: Pro subscription + a few one-time purchas
 | Quests, achievements, monthly goal, weekly letter | Free | Reasons to come back; core fun |
 | Seasonal items (caps) | Free | Earnable with caps |
 | Mystery boxes (caps) | Free | Caps only, never real money |
+| Rewarded videos: "Double the take" (after a successful session) and one free Lost & Found Crate a day, max 3/day | Free (optional) | Lets free users progress a bit faster; limits in `phase-4.md` 4C |
+| **No ads**: same rewarded offers claimed with one tap ("Club courtesy"), ads SDK never started | Pro | Comfort perk; same limits, so no economy advantage |
 | Sound effects, sound on/off | Free | Basic feedback |
 | Ambient sounds: play any ONE at a time | Free | All 4 sounds stay usable |
 | Ambient mixer (layer sounds), saved presets, sleep-timer fade | Pro | Comfort extra (same as Cat On Chair) |
@@ -102,7 +105,8 @@ Name: **"Sir Reginald's Private Club."** Tone: his fake dignity and secret luxur
 
 ## 5. Impact on bottle caps
 
-- **Pro changes nothing in the caps economy.** Same session caps, gifts, quest slots, quest rewards, achievement rewards, monthly goal, box odds and shop prices (`src/data/tuning.ts`, `quests.ts`, `mystery.ts` untouched).
+- **Rewarded offers** add a small capped bonus (defaults: +100% of a session's caps up to +10, one free crate a day, 3 offers/day; TBD-GD in `phase-4.md`). Pro gets the same offers without videos.
+- **Pro changes nothing in the caps economy** beyond that. Same session caps, gifts, quest slots, quest rewards, achievement rewards, monthly goal, box odds and shop prices (`src/data/tuning.ts`, `quests.ts`, `mystery.ts` untouched).
 - Pro and paid items are **not** in the cap shop, **cannot be sold** for caps, and **never drop** from mystery boxes or `rollGift`.
 - Paid items don't count toward cap-based achievements like "own every decor in a slot" (those use the cap catalog only), so free users can always 100% the achievements.
 - Result: the ~110 caps/day model in `phase-2.md` stays valid for everyone. **game-developer to confirm** with one test: Pro flag on/off gives identical rewards.
@@ -136,7 +140,7 @@ Name: **"Sir Reginald's Private Club."** Tone: his fake dignity and secret luxur
 
 **Legal**
 - [ ] Privacy policy page (simple hosted page) linked in Play Console and the Club screen.
-- [ ] **Data safety form**: declare purchase history and an app user ID (via RevenueCat/Google), plus anything cloud sync or rooms add.
+- [ ] **Data safety form**: declare purchase history and an app user ID (via RevenueCat/Google), AdMob's device identifiers and ad data (rewarded videos, with UMP consent), plus anything cloud sync or rooms add later. Draft table in `phase-4.md` 4D.
 - [ ] Terms of use link; subscription text says price, period, trial and how to cancel.
 
 **Edge cases:** offline purchase pending; subscription expires (Pro cosmetics stay owned but go back to default look, nothing deleted); refund removes the item; same Google account on a new phone restores everything; Pro user downgrades: mixer keeps playing one sound, no crash.

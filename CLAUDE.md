@@ -69,7 +69,11 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - [x] **Phase 3A (Expo Go):** wallpaper export, custom photo background (Pro), 5 color palettes (Pro), sticky end-time timer notification (spec `docs/specs/phase-3a.md`, phone check `docs/qa/phase-3a.md`)
 - [x] **Phase 3B (development build):** EAS dev build setup (`docs/dev-build.md`), home screen widget, alternate app icons (Pro), app blocker (local module `modules/app-blocker`, UsageStats + optional "Display over other apps", NOT Accessibility). All VERIFIED on the owner's Galaxy S10e / Android 12 (2026-12-03)
 - [ ] **Phase 3C:** floating overlay timer (only if the sticky notification isn't enough)
-- [ ] **Phase 4:** Focus Together rooms and cloud sync (backend), Pro subscription and paid items (Google Play Billing), real illustrations, Play Store release
+- [ ] **Phase 4A:** pre-launch hardening + store prep (production AAB, known follow-ups, website + privacy policy, listing, 18+ audience) (spec `docs/specs/phase-4.md`)
+- [ ] **Phase 4B:** RevenueCat Pro (monthly, yearly + trial, lifetime) and one-time purchases
+- [ ] **Phase 4C:** optional rewarded videos (AdMob) + Google UMP consent; "No ads" as a Pro perk
+- [ ] **Phase 4D:** Play Console closed testing (12+ testers, 14 days) → production, staged rollout
+- [ ] **Post-launch:** Focus Together rooms and cloud sync (backend)
 
 ## Known follow-ups (before Play Store / Phase 4)
 - Reduce-motion setting should also stop the hobo's body motion (`src/components/HoboScene.tsx`) — ui-designer
