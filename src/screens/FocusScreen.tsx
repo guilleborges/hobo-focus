@@ -17,6 +17,7 @@ import { globalPopups } from '../state/popups';
 import { useReward, useTimer } from '../state/timer';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { UiIcon } from '../art/ui/Icons';
+import { hatFor } from '../state/investor';
 
 const PRESETS = [15, 25, 45, 60];
 
@@ -115,6 +116,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
         equipped={state.equipped}
         look={buddy.look}
         buddyId={buddy.id}
+        hat={hatFor(state, buddy.id)}
         speech={hobo.speech ?? speech}
         onPressHobo={hobo.onPressHobo}
         pose={hobo.pose}

@@ -38,7 +38,7 @@ export function HoboWidget({ model, width, height }: Props) {
         backgroundGradient: { from: C.skyTop, to: C.grass, orientation: 'TOP_BOTTOM' },
       }}
     >
-      <SvgWidget svg={widgetArtSvg(model.pose, model.buddyId)} style={{ width: artW, height: Math.round(artW / WIDGET_ART_RATIO) }} />
+      <SvgWidget svg={widgetArtSvg(model.pose, model.buddyId, model.hat)} style={{ width: artW, height: Math.round(artW / WIDGET_ART_RATIO) }} />
       <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', justifyContent: 'center', paddingLeft: 8 }}>
         <TextWidget text={model.title} maxLines={3} truncate="END" style={{ fontSize: 15, fontWeight: '700', color: C.ink }} />
         {model.button && (

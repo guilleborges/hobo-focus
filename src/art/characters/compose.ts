@@ -9,7 +9,10 @@
 
 import type { BuddyLook } from '../../data/buddies';
 import type { HoboPose } from '../../props/types';
-import { ACCESSORY_SVG, HAT_SVG, MOUTH_SVG, POSE_SVG, SHARED_SVG } from './poses.generated';
+import { ACCESSORY_SVG, HAT_SVG, MOUTH_SVG, POSE_SVG, SHARED_SVG, SPECIAL_HAT_SVG } from './poses.generated';
+
+/** Ids of special hats that have art (e.g. 'investor_tophat' from the Founder Pack). */
+export const SPECIAL_HAT_IDS = Object.keys(SPECIAL_HAT_SVG);
 
 /** Hair color for buddies without a beard (warm chestnut). */
 const DEFAULT_HAIR = '#7A4E34';
@@ -79,8 +82,10 @@ const NO_EXTRAS = { back: '', neck: '', face: '', front: '' };
 /**
  * The finished SVG for one buddy in one pose (480 x 600, no bench).
  * `buddyId` adds that buddy's signature extras (Sir Reginald's monocle, Tony's tie...).
+ * `hat` = a special hat item id (e.g. 'investor_tophat') worn INSTEAD of the look's own hat.
+ * Unknown or missing `hat` = the normal hat, so nothing changes by default.
  */
-export function composeHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string): string {
+export function composeHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string, hat?: string): string {
   const base = POSE_SVG[pose] ?? POSE_SVG.sit;
   const buddyExtras = buddyId ? ACCESSORY_SVG[buddyId] : undefined;
   const extras = buddyExtras ? { ...buddyExtras.all, ...buddyExtras.poses[pose] } : NO_EXTRAS;
@@ -93,7 +98,7 @@ export function composeHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string
     FACE: SHARED_SVG.FACE,
     NOSE: SHARED_SVG.NOSE,
     BEARD: beard.replace('%MOUTH%', MOUTH_SVG[pose] ?? MOUTH_SVG.sit),
-    HAT: HAT_SVG[look.hatStyle] ?? HAT_SVG.none,
+    HAT: (hat ? SPECIAL_HAT_SVG[hat] : undefined) ?? HAT_SVG[look.hatStyle] ?? HAT_SVG.none,
     BACK_ACC: extras.back,
     NECK_ACC: extras.neck,
     FACE_ACC: extras.face,

@@ -14,6 +14,7 @@ import { useStore } from '../state/store';
 import { hasFounderTitle } from '../state/founder';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
+import { hatFor } from '../state/investor';
 
 const PORTRAIT_ART_W = 120;
 
@@ -59,7 +60,7 @@ export default function BuddiesScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <ScreenHeader title="Hobo Buddies" sub="Recruit associates. Only one gets the bench at a time." />
       <HoboScene
-        founderPlaque={hasFounderTitle(state.founder)} sleeping={false} equipped={state.equipped} look={preview.look} buddyId={preview.id} speech={preview.lines[0]} height={220} />
+        founderPlaque={hasFounderTitle(state.founder)} sleeping={false} equipped={state.equipped} look={preview.look} buddyId={preview.id} hat={hatFor(state, preview.id)} speech={preview.lines[0]} height={220} />
 
       {list.map((b) => {
         const owned = state.ownedBuddies.includes(b.id);
@@ -69,7 +70,7 @@ export default function BuddiesScreen() {
             {/* Head and shoulders, cropped from the sitting pose */}
             <View style={styles.portrait}>
               <View style={styles.portraitArt}>
-                <HoboArt pose="sit" look={b.look} buddyId={b.id} width={PORTRAIT_ART_W} />
+                <HoboArt pose="sit" look={b.look} buddyId={b.id} hat={hatFor(state, b.id)} width={PORTRAIT_ART_W} />
               </View>
             </View>
             <View style={{ flex: 1 }}>

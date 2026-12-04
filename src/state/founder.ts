@@ -5,6 +5,7 @@
 import Constants from 'expo-constants';
 import { FOUNDER_ITEM_IDS, FOUNDER_LEDGER, FOUNDER_LEDGER_DAYS, LedgerDay, ledgerDay } from '../data/founders';
 import { dayKey } from '../utils/dates';
+import { currentStore } from '../billing/store';
 
 /**
  * Is this build part of the closed test? Set ONLY by the eas.json `closedtest` profile
@@ -12,6 +13,7 @@ import { dayKey } from '../utils/dates';
  * Production builds leave it off. Read the flag here and nowhere else.
  */
 export function founderProgramOn(): boolean {
+  if (currentStore() === 'galaxy') return false; // Galaxy Store builds: never (no tester requirement there)
   if (process.env.EXPO_PUBLIC_FOUNDER_PROGRAM === '1') return true;
   return Constants.expoConfig?.extra?.founderProgram === true;
 }

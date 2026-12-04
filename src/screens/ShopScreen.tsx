@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
+import ClubSheet from '../components/ClubSheet';
 import { DecorArt, MysteryArt, PropArt } from '../art/SceneArt';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
 import { FOUNDER_DECOR, FOUNDER_PROPS } from '../data/founders';
@@ -20,9 +21,10 @@ import { activeBuddy, activeName, activePronouns } from '../state/buddy';
 import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } from '../state/decor';
 import { StoreAction, reducer, useStore } from '../state/store';
 import { hasFounderTitle } from '../state/founder';
-import { isDevBuild } from '../state/devFlag';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon, ProBadge, UiIcon } from '../art/ui/Icons';
+import { hatFor, ownsDecorItem, ownsFounderPack } from '../state/investor';
+import { INVESTOR_DECOR } from '../data/founderPack';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 
@@ -42,7 +44,9 @@ export default function ShopScreen() {
   const seasonal = SEASONAL_DECOR.filter((d) => d.slot === slot && (isAvailable(d, today) || state.owned.includes(d.id)));
   // Founder-only decor (never sold) shows up once earned on the Founders' Ledger
   const founderDecor = FOUNDER_DECOR.filter((d) => d.slot === slot && state.owned.includes(d.id));
-  const items: Decor[] = [...founderDecor, ...seasonal, ...DECOR.filter((d) => d.slot === slot)];
+  // Founder Pack decor (paid, never sold for caps) shows up while the pack is owned
+  const investorDecor = ownsFounderPack(state) ? INVESTOR_DECOR.filter((d) => d.slot === slot) : [];
+  const items: Decor[] = [...investorDecor, ...founderDecor, ...seasonal, ...DECOR.filter((d) => d.slot === slot)];
   const inSeason = SEASONAL_DECOR.some((d) => isAvailable(d, today));
   const collection = currentCollection(today);
 
@@ -168,6 +172,7 @@ export default function ShopScreen() {
         equipped={state.equipped}
         look={activeBuddy(state).look}
         buddyId={activeBuddy(state).id}
+        hat={hatFor(state, activeBuddy(state).id)}
         height={220}
         pose="sit"
         placedProps={shown}
@@ -208,7 +213,7 @@ export default function ShopScreen() {
       </ScrollView>
 
       {items.map((d) => {
-        const owned = state.owned.includes(d.id);
+        const owned = ownsDecorItem(state, d.id);
         const equipped = state.equipped[d.slot] === d.id;
         const limited = isSeasonal(d);
         return (
@@ -309,38 +314,19 @@ export default function ShopScreen() {
         );
       })}
 
-      {/* Sir Reginald's Private Club: soft paywall for locked props (never during focus) */}
-      <Modal visible={!!club && !focusing} transparent animationType="slide" onRequestClose={() => setClub(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setClub(null)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
-            {club && (
-              <View style={styles.sheetPropRow} testID="club-prop">
-                <PropArt id={club.id} size={40} />
-                <Text style={styles.sheetProp}>{club.name}</Text>
-              </View>
-            )}
-            <Text style={styles.sheetBody}>Pro props are for Private Club members. The doorman, Kevin, is a very strict pigeon.</Text>
-            <Text style={styles.sheetNote}>
-              {isDevBuild() ? 'Pro (testing): real membership arrives later.' : 'Memberships open soon. Free props stay free.'}
-            </Text>
-            <Pressable style={[styles.btn, styles.sheetBtn]} onPress={() => setClub(null)}>
-              <Text style={styles.btnText}>Maybe later</Text>
-            </Pressable>
-            {isDevBuild() && (
-              <Pressable
-                style={[styles.btn, styles.btnUse, styles.sheetBtn]}
-                onPress={() => {
-                  setClub(null);
-                  router.push('/settings');
-                }}
-              >
-                <Text style={[styles.btnText, { color: C.ink }]}>Turn on Pro in Settings</Text>
-              </Pressable>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* Sir Reginald's Private Club: real memberships (src/billing/), never during focus */}
+      <ClubSheet
+        visible={!!club && !focusing}
+        onClose={() => setClub(null)}
+        intro="Pro props are for Private Club members. The doorman, Kevin, is a very strict pigeon."
+      >
+        {club && (
+          <View style={styles.sheetPropRow} testID="club-prop">
+            <PropArt id={club.id} size={40} />
+            <Text style={styles.sheetProp}>{club.name}</Text>
+          </View>
+        )}
+      </ClubSheet>
 
       {/* No room: pick which placed prop to replace */}
       <Modal visible={!!swap && !focusing} transparent animationType="slide" onRequestClose={() => setSwap(null)}>

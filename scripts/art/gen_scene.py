@@ -199,6 +199,8 @@ _GLYPHS = {
     'S': (3.6, [_arc(1.8, 1.5, 1.7, 1.5, -20, -270) + _arc(1.8, 4.5, 1.8, 1.5, -90, 160)]),
     'T': (4.0, [[(0, 0), (4, 0)], [(2, 0), (2, 6)]]),
     'U': (3.6, [[(0, 0), (0, 4.2)] + _arc(1.8, 4.2, 1.8, 1.8, 180, 0) + [(3.6, 0)]]),
+    'A': (4.0, [[(0, 6), (2, 0), (4, 6)], [(0.8, 3.8), (3.2, 3.8)]]),
+    'V': (4.0, [[(0, 0), (2, 6), (4, 0)]]),
     'W': (5.2, [[(0, 0), (1.2, 6), (2.6, 1.6), (4, 6), (5.2, 0)]]),
     'Y': (4.0, [[(0, 0), (2, 3)], [(4, 0), (2, 3), (2, 6)]]),
     '1': (2.6, [[(0.3, 1.2), (1.4, 0), (1.4, 6)], [(0.2, 6), (2.6, 6)]]),
@@ -1722,6 +1724,39 @@ def founder_plaque():
     return ''.join(s)
 
 
+# Founder Pack (PAID, src/data/founderPack.ts). Brighter, warmer gold than the free FOUNDER plaque.
+INV_GOLD, INV_GOLD_S, INV_GOLD_HI = '#D39A1C', '#A97A12', '#F3D774'
+INV_WOOD, INV_WOOD_S = '#6E3F24', '#572F19'
+
+
+def investor_plaque():
+    """Gold-Plated Bench Plaque: a polished brass plaque on a little mahogany board, propped on two
+    stakes like a museum label. 'This bench made possible by a Founding Investor.'"""
+    s = [glow(80, 72, 70, GLOW, 0.12, 3), shadow(80, 150, 60, 6)]
+    # two stakes into the grass
+    s.append(oline('M50,112 L46,148', 5, WOOD) + oline('M110,112 L114,148', 5, WOOD))
+    # mahogany backing board
+    s.append(S(rect(10, 30, 140, 90, 7), INV_WOOD, INV_WOOD_S, dx=-5, dy=-4))
+    # the gold plate (beveled)
+    pl = rect(18, 38, 124, 74, 4)
+    s.append(S(pl, INV_GOLD, INV_GOLD_S, dx=-4, dy=-4, sw=2.8))
+    s.append(f'<path d="{rect(23, 43, 114, 64, 3, 0)}" fill="none" stroke="{INV_GOLD_S}" stroke-width="1.6"/>')
+    # engraving
+    s.append(T(80, 58, 'THIS BENCH MADE', 9, INK, weight='800', fit=92))
+    s.append(T(80, 71, 'POSSIBLE BY A', 9, INK, weight='800', fit=80))
+    s.append(T(80, 87, 'FOUNDING', 12.5, INK, weight='900', fit=82))
+    s.append(T(80, 102, 'INVESTOR', 12.5, INK, weight='900', fit=82))
+    # screws
+    for (x, y) in ((25, 45), (135, 45), (25, 105), (135, 105)):
+        s.append(f'<circle cx="{x}" cy="{y}" r="2.6" fill="{INV_GOLD_S}" stroke="{INK}" stroke-width="1.4"/>'
+                 + L(f'M{x - 1.6},{y - 1.2} L{x + 1.6},{y + 1.2}', 1.1))
+    # shine: a diagonal glint + sparkles (it is VERY polished)
+    s.append(f'<path d="M30,108 L50,42 L58,42 L38,108 Z" fill="#FFFFFF" opacity="0.22"/>')
+    s.append(L('M26,42 L60,42', 1.6, INV_GOLD_HI))
+    s.append(star4(146, 26, 8, INV_GOLD_HI) + star4(12, 120, 5.5, INV_GOLD_HI) + star4(128, 128, 4.5, INV_GOLD_HI))
+    return ''.join(s)
+
+
 FOUNDER_DECOR_IDS = ('founders_certificate', 'founders_lamp', 'founders_pavilion')
 FOUNDER_PROP_IDS = ('founders_scissors',)
 
@@ -1744,6 +1779,8 @@ DECOR_FNS = {
     # founder-only (closed test)
     'founders_certificate': (SQUARE, founders_certificate), 'founders_lamp': (SQUARE, founders_lamp),
     'founders_pavilion': (SHELTER, founders_pavilion),
+    # Founder Pack (paid): 'extra' slot
+    'investor_plaque': (SQUARE, investor_plaque),
 }
 SEAT_FNS = {'cart': cart, 'armchair': armchair, 's_flamingo': flamingo}
 PROP_FNS = {
@@ -1814,6 +1851,7 @@ def data_ids():
         'props': pairs(_read('src/data/props.ts'), 'export const PROPS'),
         'mystery': pairs(_read('src/data/mystery.ts')),
         'founders': pairs(_read('src/data/founders.ts')) if os.path.exists(os.path.join(ROOT, 'src/data/founders.ts')) else [],
+        'investor': pairs(_read('src/data/founderPack.ts'), 'export const INVESTOR_DECOR'),
     }
 
 
@@ -1827,10 +1865,11 @@ def check(art):
     # founder items (src/data/founders.ts) need art too; their art may land before the data does
     founder_art = set(FOUNDER_DECOR_IDS) | set(FOUNDER_PROP_IDS)
     missing += [i for i, _ in ids['founders'] if i.startswith('founders_') and i not in art['decor'] and i not in art['props']]
+    missing += [i for i, _ in ids['investor'] if i not in art['decor']]
     all_ids = {i for g in ids.values() for i, _ in g} | founder_art
     extra = [k for k in list(art['decor']) + list(art['props']) + list(art['mystery']) if k not in all_ids]
     counts = {g: len(v) for g, v in ids.items()}
-    if missing or extra or min(v for g, v in counts.items() if g != 'founders') == 0:
+    if missing or extra or min(v for g, v in counts.items() if g not in ('founders', 'investor')) == 0:
         raise SystemExit(f'ART/DATA MISMATCH  missing={missing} extra={extra} counts={counts}')
     return counts
 

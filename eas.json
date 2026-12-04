@@ -21,6 +21,10 @@
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_STORE": "play",
+        "EXPO_PUBLIC_RC_GOOGLE_KEY": "REPLACE_WITH_REVENUECAT_PLAY_PUBLIC_KEY"
       }
     },
     "closedtest": {
@@ -28,6 +32,25 @@
       "env": {
         "EXPO_PUBLIC_FOUNDER_PROGRAM": "1",
         "EXPO_PUBLIC_FEEDBACK_EMAIL": "feedback@example.com"
+      }
+    },
+    "galaxy": {
+      "extends": "production",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_STORE": "galaxy",
+        "EXPO_PUBLIC_GALAXY_BILLING_MODE": "PRODUCTION",
+        "EXPO_PUBLIC_RC_GALAXY_KEY": "REPLACE_WITH_REVENUECAT_GALAXY_PUBLIC_KEY"
+      }
+    },
+    "galaxytest": {
+      "extends": "galaxy",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GALAXY_BILLING_MODE": "TEST"
       }
     }
   },

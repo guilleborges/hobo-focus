@@ -1,0 +1,4 @@
+# app-ads.txt for Hobodoro (placeholder).
+# Ads are not in the app yet (phase 4C is optional). If AdMob ships, replace this comment with the
+# line AdMob gives you, e.g.: google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+# This file must stay at the site root (https://<username>.github.io/app-ads.txt).

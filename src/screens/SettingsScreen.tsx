@@ -2,7 +2,7 @@
 
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { Alert, AppState, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { PAUSE_MIN_RANGE } from '../data/tuning';
 import { askPermission, hasPermission } from '../state/notify';
 import { Settings, useStore } from '../state/store';
@@ -17,6 +17,9 @@ import { ProBadge, UiIcon } from '../art/ui/Icons';
 import { FounderArt } from '../art/items/ItemArt';
 import { FOUNDER_TITLE } from '../data/founders';
 import { feedbackEmail, feedbackMailto, hasFounderTitle, showLedger } from '../state/founder';
+import ClubSheet, { runRestore } from '../components/ClubSheet';
+import { hasInvestorTitle, ownsFounderPack } from '../state/investor';
+import { INVESTOR_TITLE } from '../data/founderPack';
 
 // Small helpers for the settings card
 type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
@@ -33,6 +36,7 @@ export default function SettingsScreen() {
   const pro = isPro(state);
   const photo = shownBackground(state);
   const [club, setClub] = useState(false); // Private Club sheet (soft paywall, never during focus)
+  const [restoring, setRestoring] = useState(false);
   const [picking, setPicking] = useState(false);
   const palette = shownPalette(state);
 
@@ -185,6 +189,41 @@ export default function SettingsScreen() {
         </Pressable>
       </View>
       <Text style={styles.title}>Settings</Text>
+
+      {/* Private Club (Pro): always here, never pushy. Restore purchases lives here too. */}
+      <View style={[styles.card, { marginBottom: 16 }]}>
+        <Pressable
+          style={[styles.row, focusing && styles.off]}
+          disabled={focusing}
+          onPress={() => setClub(true)}
+          accessibilityRole="button"
+          testID="settings-club"
+        >
+          <View style={{ flex: 1 }}>
+            <View style={styles.proRow}>
+              <ProBadge size={18} />
+              <Text style={styles.cardTitle}>{activeName(state)}'s Private Club</Text>
+            </View>
+            <Text style={styles.muted}>{pro ? "You're a member. Thank you, splendid person." : 'Pro looks, props and comforts. The park stays free.'}</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.row, restoring && styles.off]}
+          disabled={restoring}
+          onPress={async () => {
+            setRestoring(true);
+            const m = await runRestore(dispatch, activeName(state));
+            setRestoring(false);
+            Alert.alert('Restore purchases', m);
+          }}
+          accessibilityRole="button"
+          testID="settings-restore"
+        >
+          <Text style={[styles.label, { flex: 1 }]}>{restoring ? 'Checking the books…' : 'Restore purchases'}</Text>
+        </Pressable>
+      </View>
+
       <View style={styles.card}>
         <Text style={styles.label}>Sir Reginald's name (only he can be renamed)</Text>
         <TextInput
@@ -194,6 +233,36 @@ export default function SettingsScreen() {
           onEndEditing={() => dispatch({ type: 'RENAME', name: name.trim() || 'Sir Reginald' })}
           maxLength={24}
         />
+        {hasInvestorTitle(state) && (
+          <View style={styles.founderTitle} testID="settings-investor-title">
+            <Text style={styles.founderTitleText}>Title: {INVESTOR_TITLE}</Text>
+          </View>
+        )}
+        {ownsFounderPack(state) && (
+          <>
+            <Text style={styles.label}>Sir Reginald's wardrobe</Text>
+            <View style={styles.chips}>
+              {([
+                ['classic', 'Classic beanie'],
+                ['investor_tophat', 'Founding Investor top hat'],
+              ] as const).map(([id, label]) => {
+                const on = state.settings.hat === id;
+                return (
+                  <Pressable
+                    key={id}
+                    testID={`hat-${id}`}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => set({ hat: id })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.chipText, on && { color: C.onAccent }]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
         {hasFounderTitle(state.founder) && (
           <View style={styles.founderTitle}>
             <FounderArt name="badge" size={22} label={null} />
@@ -230,7 +299,7 @@ export default function SettingsScreen() {
           <Text style={styles.warn}>Notifications are blocked. Turn them on for Expo Go / Hobodoro in your phone settings.</Text>
         )}
 
-        {/* Testing only (Expo Go / dev builds). Removed when real billing ships in Phase 4. */}
+        {/* Testing only (Expo Go / dev builds): never in release builds. */}
         {isDevBuild() && (
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
@@ -479,23 +548,11 @@ export default function SettingsScreen() {
         </View>
       )}
 
-      {/* Sir Reginald's Private Club: soft paywall for Pro looks (never during focus) */}
-      <Modal visible={club && !focusing} transparent animationType="slide" onRequestClose={() => setClub(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setClub(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
-            <Text style={styles.sheetBody}>Members only. The doorman is a pigeon, but he is very strict.</Text>
-            <Text style={styles.muted}>
-              {isDevBuild()
-                ? 'Pro (testing): close this and flip the Pro (testing) switch above.'
-                : 'Members (Pro) get custom backgrounds, every palette, app icons and wallpapers without the watermark. Memberships open soon. The park stays free.'}
-            </Text>
-            <Pressable style={[styles.sheetBtn]} onPress={() => setClub(false)} accessibilityRole="button">
-              <Text style={styles.sheetBtnText}>Maybe later</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* Sir Reginald's Private Club: real memberships (src/billing/), never during focus */}
+      <ClubSheet
+        visible={club && !focusing}
+        onClose={() => setClub(false)}
+      />
 
       <Pressable
         style={styles.reset}
@@ -564,12 +621,6 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   proRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   badgeFlat: { transform: [] },
   proText: { color: C.onAccent, fontWeight: '800', fontSize: 11 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },
-  sheetTitle: { fontSize: 20, fontWeight: '800', color: C.ink },
-  sheetBody: { fontSize: 15, color: C.ink },
-  sheetBtn: { marginTop: 6, paddingVertical: 12, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center' },
-  sheetBtnText: { color: C.onAccent, fontWeight: '800' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8, marginBottom: 6 },
   swatchTile: { width: '30.5%', alignItems: 'center' },
   swatch: { width: '100%', height: 60, borderRadius: 12, borderWidth: 2, padding: 6, justifyContent: 'space-between', overflow: 'hidden' },

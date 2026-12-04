@@ -38,6 +38,7 @@ interface Props {
   rounded?: boolean; // default true; false = square corners (wallpaper)
   founderPlaque?: boolean; // Founding Member: gold plaque on the bench (members who finished the ledger only)
   backgroundUri?: string; // custom photo (Pro): replaces the drawn sky/park; decor, bench, buddy and props stay
+  hat?: string; // special hat worn instead of the buddy's own (Founder Pack top hat; use hatFor() in src/state/investor.ts)
 }
 
 // ---------------------------------------------------------------- layout
@@ -367,6 +368,7 @@ function HoboScene({
   rounded = true,
   founderPlaque = false,
   backgroundUri,
+  hat,
 }: Props) {
   const reduceMotion = useReduceMotion();
   const calm = still || reduceMotion; // no motion loops at all
@@ -482,7 +484,7 @@ function HoboScene({
           {poseImage ? (
             <Image source={poseImage} style={{ width: frameW, height: frameH }} resizeMode="contain" />
           ) : (
-            <HoboArt pose={poseId} look={hoboLook} buddyId={buddyId} width={frameW} />
+            <HoboArt pose={poseId} look={hoboLook} buddyId={buddyId} hat={hat} width={frameW} />
           )}
         </Animated.View>
       </Pressable>

@@ -356,6 +356,50 @@ def hat_none():
 HAT_FN = {'beanie': hat_beanie, 'tophat': hat_tophat, 'cap': hat_cap, 'none': hat_none}
 
 
+# Founder Pack hat colors (src/data/founderPack.ts INVESTOR_HATS). Fixed colors, not buddy tokens.
+INV_BLACK, INV_BLACK_S, INV_SHEEN = '#1C1C1C', '#0E0E0E', '#5A5A5A'
+INV_GOLD, INV_GOLD_S, INV_GOLD_HI = '#D39A1C', '#A97A12', '#F3D774'
+
+
+def hat_investor_tophat():
+    """Founding Investor top hat: TALL glossy black silk, wide curled brim, gold band,
+    Sir Reginald's grey feather tucked into the band (so he's still recognisably him)."""
+    s = [hair_cap()]
+    t = []
+    # feather first, so the crown overlaps its quill
+    fd = 'M272,146 C286,118 302,88 322,62 C328,74 324,86 316,96 C326,94 330,104 320,110 C306,124 292,138 280,152 Z'
+    t.append(shape(fd, P['feather'], 'M318,50 L340,72 L290,150 L280,146 Z', P['feather_s'], sw=2.6))
+    t.append(line('M278,148 C292,124 306,98 320,70', 1.8))
+    # tall crown, slightly flared at the top (a proper stovepipe)
+    crown = cr([(204, 164), (206, 120), (204, 76), (200, 42), (244, 34), (288, 42), (284, 76), (282, 120), (284, 164), (244, 168)],
+               t=0.45)
+    t.append(shape(crown, INV_BLACK, 'M262,20 L300,20 L300,176 L264,176 Z', INV_BLACK_S))
+    # top of the crown (seen a little from above)
+    t.append(f'<ellipse cx="244" cy="38" rx="44" ry="7" fill="{INV_BLACK_S}" stroke="{INK}" stroke-width="2.4"/>')
+    # silk sheen: two soft vertical highlights
+    t.append(f'<path d="M218,52 C214,80 214,110 218,138" fill="none" stroke="{INV_SHEEN}" stroke-width="6" opacity="0.8"/>')
+    t.append(f'<path d="M230,56 C228,80 228,104 230,124" fill="none" stroke="{INV_SHEEN}" stroke-width="2.4" opacity="0.6"/>')
+    # gold band + little buckle
+    band = cr([(205, 136), (244, 141), (283, 136), (283, 156), (244, 161), (205, 156)], t=0.5)
+    t.append(shape(band, INV_GOLD, 'M262,126 L300,126 L300,170 L264,170 Z', INV_GOLD_S, sw=2.4))
+    t.append(line('M210,141 C228,145 250,146 270,142', 1.6, INV_GOLD_HI, ' opacity="0.9"'))
+    t.append(shape(cr([(226, 139), (240, 141), (240, 158), (226, 156)], t=0.4), INV_GOLD_S, sw=2.2))
+    # wide brim, curled up at both ends
+    brim = cr([(170, 160), (186, 168), (244, 160), (302, 168), (318, 158), (322, 170), (304, 182), (244, 176), (184, 182), (166, 172)])
+    t.append(shape(brim, INV_BLACK, 'M160,174 L330,170 L330,196 L160,196 Z', INV_BLACK_S))
+    t.append(f'<path d="M184,170 C206,166 226,164 240,164" fill="none" stroke="{INV_SHEEN}" stroke-width="2.4" opacity="0.7"/>')
+    # one smug sparkle on the brim
+    x, y, r = 318, 150, 7
+    t.append(shape(f'M{x},{y - r} Q{x + 1.5},{y - 1.5} {x + r},{y} Q{x + 1.5},{y + 1.5} {x},{y + r} '
+                   f'Q{x - 1.5},{y + 1.5} {x - r},{y} Q{x - 1.5},{y - 1.5} {x},{y - r} Z', INV_GOLD_HI, sw=1.8))
+    s.append(g(''.join(t), 'rotate(6 244 170)'))
+    return ''.join(s)
+
+
+# Special hats from paid/reward items, keyed by item id (they replace the buddy's own hat).
+SPECIAL_HAT_FN = {'investor_tophat': hat_investor_tophat}
+
+
 # =========================================================================== arms + hands
 def limb(pts, ws):
     """Tapered sleeve along a centerline. Returns (outline path, shade path on the bottom-right side)."""
@@ -1017,6 +1061,7 @@ def main():
     shared = {'LEGS': part('lg', legs), 'BODY': part('bd', body), 'FACE': part('fc', face_base), 'NOSE': part('ns', nose),
               'BEARD_ON': part('bh', beard_layer, '%MOUTH%'), 'BEARD_OFF': part('sv', shaven_layer, '%MOUTH%')}
     hat_map = {h: part('h' + h[:2], HAT_FN[h]) for h in HATS}
+    special_hats = {k: part('hx' + str(i), fn) for i, (k, fn) in enumerate(SPECIAL_HAT_FN.items())}
     acc = {}
     for b in BUDDIES:
         base = part('x' + b[:2], accessories, b, 'sit')
@@ -1054,6 +1099,9 @@ def main():
         '',
         '/** One hat layer per hat style. It sits inside the head group, so it follows every head tilt. */',
         f'export const HAT_SVG: Record<HatStyle, string> = {js(hat_map)};',
+        '',
+        '/** Special hats keyed by item id (e.g. Founder Pack "investor_tophat"). Same slot as HAT_SVG; replaces it. */',
+        f'export const SPECIAL_HAT_SVG: Record<string, string> = {js(special_hats)};',
         '',
         '/** Signature extras per buddy id (monocle, tie, glasses...): `all` poses, plus per-pose changes. */',
         f'export const ACCESSORY_SVG: Record<string, {{ all: AccessorySlots; poses: Partial<Record<HoboPose, Partial<AccessorySlots>>> }}> = {js(acc)};',

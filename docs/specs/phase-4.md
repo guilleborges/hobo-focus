@@ -61,11 +61,11 @@ Rules for every part: AGENTS.md first (SDK 58 docs, `npx expo install`, config p
 - State: replace `entitlements.source: 'dev' | null` with the store source (`'monthly'|'yearly'|'lifetime'|'trial'|'dev'`), add `paidItems: string[]`, `checkedAt`. `isPro()` in `src/state/pro.ts` stays the **only** gate; add `ownsPaid(state, id)`.
 - `Purchases.configure` once at startup (public Android key, never a secret key in the app). Update `entitlements.pro` from customer info on start, on foreground, and on the update listener. Cache for offline.
 - Club screen (ui-designer) with yearly highlighted, "Restore purchases", Terms/Privacy links, "Cancel anytime in Google Play".
-- First paid items: Pro (monthly, yearly + 7-day trial, lifetime) and the Founder Pack. Premium buddies and Deluxe bundles can come right after launch.
+- First paid items: Pro (monthly, yearly + 7-day trial, lifetime) and the Investor Pack. Premium buddies and Deluxe bundles can come right after launch.
 
 **Acceptance criteria**
 - [ ] Unit tests: `isPro`/`ownsPaid`, migration from 3b saves, offline cache, "Pro doesn't change caps" (still true, see 4C), paid items never in box/gift rolls.
-- [ ] (phone, license tester) buy monthly, yearly with trial, lifetime, Founder Pack; cancel; restore after reinstall; trial end; refund removes access. Pro ending hides Pro items (nothing deleted).
+- [ ] (phone, license tester) buy monthly, yearly with trial, lifetime, Investor Pack; cancel; restore after reinstall; trial end; refund removes access. Pro ending hides Pro items (nothing deleted).
 - [ ] Expo Go still opens the Club screen without crashing (buy button shows "Needs the full Hobodoro app").
 
 **Owner must do**

@@ -10,6 +10,9 @@ import { CapIcon } from '../art/ui/Icons';
 import { AchievementArt, FounderArt } from '../art/items/ItemArt';
 import { FOUNDER_TITLE } from '../data/founders';
 import { hasFounderTitle } from '../state/founder';
+import { hasInvestorTitle } from '../state/investor';
+import { INVESTOR_TITLE } from '../data/founderPack';
+import { DecorArt } from '../art/SceneArt';
 
 export default function AchievementsScreen() {
   const C = useTheme();
@@ -27,6 +30,16 @@ export default function AchievementsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{FOUNDER_TITLE}</Text>
             <Text style={styles.desc}>Finished the Founders' Ledger. Forever.</Text>
+          </View>
+        </View>
+      )}
+      {/* Founder Pack title (paid thank-you). Pays nothing. */}
+      {hasInvestorTitle(state) && (
+        <View style={styles.card} testID="investor-title">
+          <DecorArt id="investor_plaque" size={56} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{INVESTOR_TITLE}</Text>
+            <Text style={styles.desc}>Backed the Club early. Sir Reginald has your name on a plaque.</Text>
           </View>
         </View>
       )}

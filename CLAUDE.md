@@ -70,12 +70,14 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - [x] **Phase 3B (development build):** EAS dev build setup (`docs/dev-build.md`), home screen widget, alternate app icons (Pro), app blocker (local module `modules/app-blocker`, UsageStats + optional "Display over other apps", NOT Accessibility). All VERIFIED on the owner's Galaxy S10e / Android 12 (2026-12-03)
 - [ ] **Phase 3C:** floating overlay timer (only if the sticky notification isn't enough)
 - [ ] **Phase 4A:** pre-launch hardening + store prep (production AAB, known follow-ups, website + privacy policy, listing, 18+ audience) (spec `docs/specs/phase-4.md`)
+- [ ] **Galaxy Store launch (first store, owner decision 2026-12-04):** RevenueCat billing with Samsung IAP, `galaxy`/`galaxytest` EAS profiles (package `com.guilleborges.hobodoro.galaxy`), website + privacy policy, Galaxy listing (spec `docs/specs/galaxy-store.md`, owner guide `docs/galaxy-owner-guide.md`)
 - [ ] **Phase 4B:** RevenueCat Pro (monthly, yearly + trial, lifetime) and one-time purchases
 - [ ] **Phase 4C:** optional rewarded videos (AdMob) + Google UMP consent; "No ads" as a Pro perk
 - [ ] **Phase 4D:** Play Console closed testing (12+ testers, 14 days) → production, staged rollout
 - [ ] **Post-launch:** Focus Together rooms and cloud sync (backend)
 
 ## Known follow-ups (before Play Store / Phase 4)
+- Galaxy Store needs Commercial Seller status = registered business + D-U-N-S (accountant questions in `docs/galaxy-owner-guide.md`) — owner
 - Founding Members (closed testers, spec `docs/specs/founding-members.md`, phone check `docs/qa/founding-members.md`): put the real feedback email in `eas.json` closedtest `EXPO_PUBLIC_FEEDBACK_EMAIL` before the closedtest build — owner
 - Align `docs/specs/interactive-props.md` wording with the shipped copy — product-manager
 - App blocker: works on Galaxy S10e / Android 12 when "Display over other apps" is granted (bounces the blocked app); without it, notification only. Play may question SYSTEM_ALERT_WINDOW: explain it in the listing/privacy policy, or drop it and keep notification-only — product-manager

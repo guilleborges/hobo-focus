@@ -6,12 +6,14 @@ import { DECOR, Decor } from '../data/catalog';
 import { SEASONAL_DECOR, SeasonalDecor, findSeasonalDecor, isAvailable } from '../data/seasonal';
 import { MONTH_NAMES } from '../utils/dates';
 import { findFounderDecor } from '../data/founders';
+import { findInvestorDecor } from '../data/founderPack';
 
 export const ALL_DECOR: Decor[] = [...DECOR, ...SEASONAL_DECOR];
 
-// Also finds founder-only decor (Founding Members ledger), which is never in ALL_DECOR / the shop.
+// Also finds founder-only decor (Founding Members ledger) and Founder Pack decor (paid),
+// which are never in ALL_DECOR / the cap shop.
 export const findAnyDecor = (id: string): Decor | SeasonalDecor | undefined =>
-  DECOR.find((d) => d.id === id) ?? findSeasonalDecor(id) ?? findFounderDecor(id);
+  DECOR.find((d) => d.id === id) ?? findSeasonalDecor(id) ?? findFounderDecor(id) ?? findInvestorDecor(id);
 
 /** True if this decor is a seasonal one. */
 export const isSeasonal = (d: Decor): d is SeasonalDecor => Array.isArray((d as SeasonalDecor).months);

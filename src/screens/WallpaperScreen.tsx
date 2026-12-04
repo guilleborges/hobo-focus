@@ -16,6 +16,7 @@ import { hasFounderTitle } from '../state/founder';
 import { WALLPAPER, captureWallpaper, cleanSharedLeftover, deleteTemp, keepSharedCapture, saveToGallery, shareImage } from '../state/wallpaper';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { ProBadge } from '../art/ui/Icons';
+import { hatFor } from '../state/investor';
 
 const TIMES: { id: TimeOfDay; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -225,6 +226,7 @@ export default function WallpaperScreen() {
           equipped={state.equipped}
           look={buddy.look}
           buddyId={buddy.id}
+          hat={hatFor(state, buddy.id)}
           placedProps={placed}
           backgroundUri={photo}
         />

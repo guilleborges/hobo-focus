@@ -20,6 +20,7 @@ import { useAppIconSync } from '../state/useAppIconSync';
 import { useComeBack } from '../state/useComeBack';
 import { useWidgetSync } from '../widget/useWidgetSync';
 import { useBlockerSync } from '../blocker/useBlockerSync';
+import { useBillingSync } from '../billing/useBillingSync';
 import { PALETTES, Palette, ThemeProvider, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
 
@@ -35,6 +36,7 @@ function Shell() {
   useWidgetSync(state); // home screen widget (dev/release builds only; Expo Go skips it)
   useAppIconSync(state); // Pro app icon: switched when the app goes to the background (Expo Go skips it)
   useBlockerSync(state); // app blocker service: on during focus only (Expo Go skips it)
+  useBillingSync(state.loaded, dispatch); // store purchases: Pro + paid items (off in Expo Go / without a key)
 
   // One pop-up at a time: reward, founder welcome, achievements, weekly letter (rules in state/popups.ts).
   const onBench = usePathname() === '/';

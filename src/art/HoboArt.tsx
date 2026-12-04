@@ -3,6 +3,7 @@
 //
 // Usage:
 //   <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} width={240} />
+//   <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} hat="investor_tophat" width={240} />
 
 import { memo, useMemo } from 'react';
 
@@ -19,6 +20,8 @@ type Props = {
   look: BuddyLook;
   /** Adds the buddy's signature extras (monocle, tie, glasses...). Optional. */
   buddyId?: string;
+  /** Special hat item id worn instead of the buddy's own hat (e.g. 'investor_tophat'). Optional. */
+  hat?: string;
   /** Width in dp. Height follows the 480 x 600 canvas. */
   width: number;
 };
@@ -28,24 +31,24 @@ type Props = {
 const CACHE_MAX = 120;
 const svgCache = new Map<string, string>();
 
-function cachedHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string): string {
-  const key = [pose, buddyId ?? '', look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone].join('|');
+function cachedHoboSvg(pose: HoboPose, look: BuddyLook, buddyId?: string, hat?: string): string {
+  const key = [pose, buddyId ?? '', hat ?? '', look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone].join('|');
   let xml = svgCache.get(key);
   if (xml === undefined) {
-    xml = composeHoboSvg(pose, look, buddyId);
+    xml = composeHoboSvg(pose, look, buddyId, hat);
     if (svgCache.size >= CACHE_MAX) svgCache.delete(svgCache.keys().next().value as string);
     svgCache.set(key, xml);
   }
   return xml;
 }
 
-function HoboArt({ pose, look, buddyId, width }: Props) {
+function HoboArt({ pose, look, buddyId, hat, width }: Props) {
   // Build the SVG text only when the pose or the look actually changes.
   const xml = useMemo(
-    () => cachedHoboSvg(pose, look, buddyId),
+    () => cachedHoboSvg(pose, look, buddyId, hat),
     // List the look fields one by one, so a new-but-equal look object doesn't rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pose, buddyId, look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone],
+    [pose, buddyId, hat, look.hatStyle, look.hatColor, look.coatColor, look.beardColor, look.skinTone],
   );
   return <SvgArt xml={xml} width={width} height={width * HOBO_ART_RATIO} />;
 }

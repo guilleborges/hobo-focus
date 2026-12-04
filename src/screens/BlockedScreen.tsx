@@ -13,6 +13,7 @@ import { activeBuddy, activeName } from '../state/buddy';
 import { ActiveTimer, useStore } from '../state/store';
 import { elapsedMs, remainingMs } from '../state/timer';
 import { Palette, shadow, useThemedStyles } from '../theme';
+import { hatFor } from '../state/investor';
 
 const mmss = (ms: number) => {
   const total = Math.ceil(ms / 1000);
@@ -46,7 +47,7 @@ export default function BlockedScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.card}>
-        <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} width={180} />
+        <HoboArt pose="sit" look={buddy.look} buddyId={buddy.id} hat={hatFor(state, buddy.id)} width={180} />
         <Text style={styles.title} accessibilityRole="header">
           {`Not on ${activeName(state)}'s watch.`}
         </Text>

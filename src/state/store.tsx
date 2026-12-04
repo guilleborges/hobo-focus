@@ -35,7 +35,10 @@ import { findProp } from '../data/props';
 import { ANCHORS, AnchorId } from '../props/types';
 import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
-import { isStoreProSource } from './proSource';
+import { Entitlements, ProSource, isProSource, isStoreProSource } from './proSource';
+import { cleanPaidItems } from '../billing/products';
+import { FOUNDER_PACK_ID, isInvestorItem } from '../data/founderPack';
+import { HatChoice, isHatChoice } from './investor';
 import { PaletteId, isPaletteId } from '../theme';
 import { AppIconId, isAppIconId } from './appIcon';
 import { BlockerSettings, DEFAULT_BLOCKER, cleanBlocker } from '../blocker/rules';
@@ -98,6 +101,7 @@ export interface Settings {
   appIconNoticeSeen: boolean; // the "your shortcut may move" note was shown once
   // ---- Phase 3b: app blocker (Free) ----
   blocker: BlockerSettings; // locked while focusing
+  hat: HatChoice; // Sir Reginald's Wardrobe: 'classic' or a Founder Pack hat (shown only while the pack is owned)
 }
 
 export interface State {
@@ -131,14 +135,15 @@ export interface State {
   activeBuddy: string; // who sits on the bench
   // ---- Phase 2.6: interactive props ----
   placedProps: Partial<Record<AnchorId, string>>; // anchor -> prop id (Pro props stay here, hidden, if Pro ends)
-  entitlements: { pro: boolean; source: 'dev' | null }; // Phase 4 adds store sources
+  entitlements: Entitlements; // Pro: store purchase (monthly/yearly/trial/lifetime) or dev testing switch
+  paidItems: string[]; // one-time purchases (Founder Pack...), from the store via src/billing/
   // ---- Founding Members (closed test) ----
   founder: FounderState; // member forever once enrolled by a flagged build
 }
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -168,6 +173,7 @@ export const initialState: State = {
     appIcon: 'classic',
     appIconNoticeSeen: false,
     blocker: DEFAULT_BLOCKER,
+    hat: 'classic',
   },
   active: null,
   cycle: 0,
@@ -189,6 +195,7 @@ export const initialState: State = {
   activeBuddy: DEFAULT_BUDDY_ID,
   placedProps: {},
   entitlements: { pro: false, source: null },
+  paidItems: [],
   founder: emptyFounder(),
 };
 
@@ -321,10 +328,16 @@ export function migrate(raw: unknown): State {
   // Version 4 -> 5: interactive props and the Pro membership.
   s.placedProps = cleanPlacedProps(r.placedProps);
   const e = isObj(r.entitlements) ? r.entitlements : {};
-  s.entitlements = e.pro === true ? { pro: true, source: e.source === 'dev' ? 'dev' : null } : { pro: false, source: null };
-  // Release builds only trust Pro from a real store purchase. None exists yet (Phase 4 adds Google Play
-  // Billing), so in a release build ANY saved Pro is dropped: dev-made, source-less, or a made-up source.
+  s.entitlements = e.pro === true ? { pro: true, source: isProSource(e.source) ? e.source : null } : { pro: false, source: null };
+  // Version 9 -> 10: store purchases. The last store answer is kept (store + when), so Pro works offline.
+  if (s.entitlements.pro && isStoreProSource(e.source)) {
+    if (e.store === 'galaxy' || e.store === 'play') s.entitlements.store = e.store;
+    if (typeof e.checkedAt === 'number' && Number.isFinite(e.checkedAt)) s.entitlements.checkedAt = e.checkedAt;
+  }
+  // Release builds only trust Pro from a real store purchase (monthly/yearly/trial/lifetime):
+  // dev-made, source-less, or made-up sources are dropped.
   if (s.entitlements.pro && !isDevBuild() && !isStoreProSource(e.source)) s.entitlements = { pro: false, source: null };
+  s.paidItems = cleanPaidItems(r.paidItems);
 
   // Version 5 -> 6: looks (palette, custom background) and the always-visible timer notification.
   const rs: Record<string, any> = isObj(r.settings) ? r.settings : {};
@@ -338,6 +351,7 @@ export function migrate(raw: unknown): State {
 
   // Version 7 -> 8: app blocker (off, empty list, disclosure not accepted).
   s.settings.blocker = cleanBlocker(rs.blocker);
+  s.settings.hat = isHatChoice(rs.hat) ? rs.hat : 'classic'; // Version 9 -> 10: Wardrobe (Founder Pack top hat)
 
   // Version 8 -> 9: Founding Members (not a member, nothing claimed). Status is never dropped once saved.
   s.founder = cleanFounder(r.founder);
@@ -393,7 +407,9 @@ type Action =
   // Interactive props
   | { type: 'PLACE_PROP'; propId: string; anchor?: AnchorId; replace?: AnchorId }
   | { type: 'REMOVE_PROP'; anchor: AnchorId }
-  | { type: 'SET_PRO'; on: boolean }; // testing toggle only (Phase 4: real billing)
+  | { type: 'SET_PRO'; on: boolean } // "Pro (testing)" switch: dev builds only
+  // Store purchases (src/billing/): the store's latest answer. Only sent after a successful check.
+  | { type: 'BILLING_SYNC'; pro: boolean; source: ProSource | null; store: 'galaxy' | 'play'; paidItems: string[]; at: number };
 
 export type StoreAction = Action;
 
@@ -514,7 +530,7 @@ export function reducer(state: State, action: Action): State {
     case 'BUY': {
       const at = action.at ?? Date.now();
       const d = findAnyDecor(action.decorId);
-      if (!d || isFounderItem(d.id) || state.owned.includes(d.id) || state.caps < d.price) return state; // founder items are never sold
+      if (!d || isFounderItem(d.id) || isInvestorItem(d.id) || state.owned.includes(d.id) || state.caps < d.price) return state; // founder items are never sold
       if (!canBuyNow(d, at)) return state; // seasonal item, out of season ("Sold out for the season")
       const next = {
         ...state,
@@ -525,6 +541,8 @@ export function reducer(state: State, action: Action): State {
       return checkAchievements(d.price > 0 ? spend(next, at, d.price) : next, at);
     }
     case 'EQUIP': {
+      // Founder Pack decor: only while the pack is owned (it is never in state.owned)
+      if (action.decorId && isInvestorItem(action.decorId) && !state.paidItems.includes(FOUNDER_PACK_ID)) return state;
       const equipped = { ...state.equipped };
       if (action.decorId) equipped[action.slot] = action.decorId;
       else delete equipped[action.slot];
@@ -551,7 +569,13 @@ export function reducer(state: State, action: Action): State {
     case 'RENAME':
       return { ...state, hoboName: action.name };
     case 'RESET':
-      return { ...initialState, loaded: true };
+      // Real purchases are paid for: they survive a reset (the dev testing switch doesn't).
+      return {
+        ...initialState,
+        loaded: true,
+        entitlements: isStoreProSource(state.entitlements.source) ? state.entitlements : initialState.entitlements,
+        paidItems: state.paidItems,
+      };
 
     // ---- Tasks ----
     case 'ADD_TASK': {
@@ -723,7 +747,7 @@ export function reducer(state: State, action: Action): State {
       } else if (r.kind === 'decor') {
         const d = findAnyDecor(r.decorId);
         // Already owned (e.g. the roll used an old list): no charge, nothing happens
-        if (!d || isFounderItem(d.id) || state.owned.includes(d.id)) return state;
+        if (!d || isFounderItem(d.id) || isInvestorItem(d.id) || state.owned.includes(d.id)) return state;
         next.owned = [...next.owned, d.id];
         next.equipped = { ...next.equipped, [d.slot]: d.id };
       } else {
@@ -781,6 +805,28 @@ export function reducer(state: State, action: Action): State {
       if (action.on && !isDevBuild()) return state; // testing toggle: dev builds only
       // Placements are untouched: Pro props just hide / come back
       return { ...state, entitlements: action.on ? { pro: true, source: 'dev' } : { pro: false, source: null } };
+    case 'BILLING_SYNC': {
+      const paidItems = cleanPaidItems(action.paidItems);
+      const samePaid = paidItems.length === state.paidItems.length && paidItems.every((id, i) => id === state.paidItems[i]);
+      let entitlements: Entitlements;
+      if (action.pro && isStoreProSource(action.source)) {
+        entitlements = { pro: true, source: action.source, store: action.store, checkedAt: action.at };
+      } else if (state.entitlements.source === 'dev' && isDevBuild()) {
+        entitlements = state.entitlements; // dev "Pro (testing)" stays on until switched off
+      } else {
+        entitlements = { pro: false, source: null }; // ended, refunded or never bought: Pro items rest, nothing deleted
+      }
+      const e = state.entitlements;
+      const sameEnt = e.pro === entitlements.pro && e.source === entitlements.source && e.store === entitlements.store;
+      // Only the check time changed: skip the save unless the last one is over an hour old
+      if (samePaid && sameEnt && (!entitlements.pro || entitlements === e || (e.checkedAt ?? 0) > action.at - 3600_000)) return state;
+      // Founder Pack gone (refund): its decor leaves the scene. The hat choice is kept but no longer shown.
+      let equipped = state.equipped;
+      if (!paidItems.includes(FOUNDER_PACK_ID) && Object.values(equipped).some((id) => id && isInvestorItem(id))) {
+        equipped = Object.fromEntries(Object.entries(equipped).filter(([, id]) => !id || !isInvestorItem(id))) as State['equipped'];
+      }
+      return { ...state, entitlements, paidItems: samePaid ? state.paidItems : paidItems, equipped };
+    }
   }
 }
 

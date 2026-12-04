@@ -6,13 +6,15 @@ import { formatClock } from '../state/clock';
 import { activeBuddy, activeName } from '../state/buddy';
 import type { HoboPose } from '../props/types';
 import type { State } from '../state/store';
+import { hatFor } from '../state/investor';
+import { appScheme } from '../billing/store';
 
 /** Widget name used by the config plugin in app.json and by every update call. Never rename it. */
 export const WIDGET_NAME = 'HoboBench';
 
-/** Deep links (scheme "hobodoro"). The Bench is the "/" route. */
-export const OPEN_BENCH_URI = 'hobodoro://';
-export const START_FOCUS_URI = 'hobodoro://?start=focus';
+/** Deep links with this build's scheme ("hobodoro", or "hobodoro-galaxy" in Galaxy builds). The Bench is "/". */
+export const OPEN_BENCH_URI = `${appScheme()}://`;
+export const START_FOCUS_URI = `${appScheme()}://?start=focus`;
 
 export type WidgetStateId = 'idle' | 'focus' | 'countup' | 'paused' | 'break' | 'timeUp';
 
@@ -22,15 +24,17 @@ export interface WidgetModel {
   title: string;
   button: { label: string; uri: string } | null;
   buddyId: string;
+  hat?: string; // Founder Pack top hat on Sir Reginald (only when worn)
 }
 
-type WidgetFields = Pick<State, 'active' | 'activeBuddy' | 'hoboName'>;
+type WidgetFields = Pick<State, 'active' | 'activeBuddy' | 'hoboName'> & Partial<Pick<State, 'settings' | 'paidItems'>>;
 
 export function widgetModel(s: WidgetFields, now: number, fmt: (ms: number) => string = formatClock): WidgetModel {
   const buddyId = activeBuddy(s).id;
   const name = activeName(s);
   const a = s.active;
-  const base = { buddyId, button: null };
+  const hat = hatFor(s, buddyId);
+  const base = { buddyId, button: null, ...(hat ? { hat } : {}) };
 
   if (!a) return idle();
   if (a.pausedAt !== null) return { ...base, state: 'paused', pose: 'sit', title: 'On a tea break (paused)' };
@@ -57,5 +61,5 @@ export function widgetModel(s: WidgetFields, now: number, fmt: (ms: number) => s
 
 /** A short key: the widget only needs redrawing when this changes. */
 export function widgetKey(m: WidgetModel): string {
-  return [m.state, m.pose, m.title, m.button?.label ?? '', m.buddyId].join('|');
+  return [m.state, m.pose, m.title, m.button?.label ?? '', m.buddyId, m.hat ?? ''].join('|');
 }

@@ -57,7 +57,7 @@ Decisions already made with the owner: Pro subscription + a few one-time purchas
 | Pro-only outfits for every buddy (1 each) | Pro | Cosmetic |
 | Premium buddies (new characters, never sold for caps) | One-time | Pure cosmetic collectible |
 | Seasonal "Deluxe" bundles (extra skins, not the cap items) | One-time | Cosmetic; cap seasonal items stay caps-only |
-| Founder Pack | One-time | Thank-you for early supporters |
+| Investor Pack | One-time | Thank-you for early supporters |
 
 One-time purchases are **not** included in Pro (keeps it simple, like Cat On Chair).
 
@@ -73,7 +73,7 @@ One-time purchases are **not** included in Pro (keeps it simple, like Cat On Cha
 | Free trial | **7 days, yearly plan only** | Short enough to remember; Play sends reminders |
 | Premium buddy (each) | **$1.99** | e.g. "Baron von Crumpet", "Madame Ledger" |
 | Seasonal Deluxe bundle | **$2.99** | Released in season, stays buyable afterwards |
-| Founder Pack | **$4.99** | First 90 days only: "Founding Investor" top hat, gold-plated bench plaque, title "Founding Investor" |
+| Investor Pack (one-time; product ID stays `founder_pack`) | **$4.99** | First 90 days only: "Founding Investor" top hat, gold-plated bench plaque, title "Founding Investor" |
 
 **Regional pricing (Uruguay / LatAm):** in Play Console, set the USD base price, then use **Google Play's suggested local prices** (or a pricing template) so each country gets a rounded local price. Then lower LatAm countries (Uruguay, Argentina, Brazil, Mexico, Colombia, etc.) by about **40–50%** (e.g. yearly ≈ $7–9 equivalent). Uruguay is our home market, so friends and early reviewers will see it. Save the prices as a template so changes apply to all products at once.
 
@@ -97,7 +97,7 @@ Name: **"Sir Reginald's Private Club."** Tone: his fake dignity and secret luxur
 - On the reward or failure modal, or right after a failed session.
 - On app launch / cold start, or as a push notification.
 - Blocking a feature the user already had for free.
-- Fake urgency or countdown timers (Founder Pack shows its real end date only).
+- Fake urgency or countdown timers (Investor Pack shows its real end date only).
 
 **Club screen:** yearly highlighted, monthly and lifetime below, "Restore purchases", links to Terms and Privacy, and plain text: "Cancel anytime in Google Play."
 
@@ -152,7 +152,7 @@ Name: **"Sir Reginald's Private Club."** Tone: his fake dignity and secret luxur
 1. **Yearly price: $14.99 or $19.99?** Recommend **$14.99** at launch; raise later for new users only.
 2. **Free trial: 7 days on yearly only, or none?** Recommend **7 days on yearly**. It lifts sign-ups and costs nothing.
 3. **Offer Lifetime at launch?** Recommend **yes, $29.99**. Focus-app users like it, and it's easy money early on.
-4. **Founder Pack limited to the first 90 days?** Recommend **yes**, with an honest end date and no pressure.
+4. **Investor Pack limited to the first 90 days?** Recommend **yes**, with an honest end date and no pressure.
 5. **Cloud sync: Pro-only?** Recommend **Pro-only**, because servers cost money every month; free users get a manual backup file so nobody loses their stuff.
 
 ---

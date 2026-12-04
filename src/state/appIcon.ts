@@ -10,6 +10,7 @@
 // - Expo Go has no such native module: appIconsAvailable() is false and nothing native is called.
 
 import { requireOptionalNativeModule } from 'expo';
+import type { ProSource } from './proSource';
 import { Platform } from 'react-native';
 import { isPro } from './pro';
 
@@ -36,7 +37,7 @@ const NATIVE_NAME: Record<AppIconId, string | null> = {
 
 /** The few state fields these helpers need. */
 interface IconFields {
-  entitlements: { pro: boolean; source: 'dev' | null };
+  entitlements: { pro: boolean; source: ProSource | null };
   settings: { appIcon: AppIconId };
   active?: { kind: string } | null;
 }

@@ -33,7 +33,7 @@ import android.os.Looper
 
 class BlockerService : Service() {
   companion object {
-    private const val SCHEME = "hobodoro" // app.json "scheme"
+    private const val SCHEME = "hobodoro" // default; JS passes this build's scheme as texts["scheme"] (Galaxy: "hobodoro-galaxy")
     private const val CHANNEL_ONGOING = "hobodoro-blocker"
     private const val CHANNEL_ALERT = "hobodoro-blocker-alert"
     private const val ONGOING_ID = 73001
@@ -298,7 +298,8 @@ class BlockerService : Service() {
 
   private fun blockedUri(pkg: String): Uri {
     val label = appLabel(this, pkg)
-    return Uri.parse("$SCHEME://blocked?app=${Uri.encode(pkg)}&label=${Uri.encode(label)}")
+    val scheme = texts["scheme"]?.takeIf { it.matches(Regex("[a-z][a-z0-9+.-]*")) } ?: SCHEME
+    return Uri.parse("$scheme://blocked?app=${Uri.encode(pkg)}&label=${Uri.encode(label)}")
   }
 
   private fun openIntent(pkg: String): Intent =

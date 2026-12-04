@@ -11,8 +11,11 @@ export interface BlockerSettings {
 export const DEFAULT_BLOCKER: BlockerSettings = { enabled: false, list: [], disclosureAccepted: false };
 export const MAX_BLOCKED = 200;
 
-/** Hobodoro's own package (app.json android.package). */
-export const OWN_PACKAGE = 'com.guilleborges.hobodoro';
+import { GALAXY_PACKAGE, PLAY_PACKAGE } from '../billing/packages';
+
+/** Hobodoro's own packages (Google Play build and Galaxy Store build; src/billing/packages.js). */
+export const OWN_PACKAGE = PLAY_PACKAGE;
+export const OWN_GALAXY_PACKAGE = GALAXY_PACKAGE;
 
 /**
  * Never listed or blockable on any phone: Hobodoro itself, Settings, phone/dialer and emergency apps.
@@ -20,6 +23,7 @@ export const OWN_PACKAGE = 'com.guilleborges.hobodoro';
  */
 export const NEVER_BLOCK: readonly string[] = [
   OWN_PACKAGE,
+  OWN_GALAXY_PACKAGE,
   'host.exp.exponent', // Expo Go
   'com.android.settings',
   'com.android.phone',

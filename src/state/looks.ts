@@ -6,10 +6,11 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { PaletteId } from '../theme';
 import { isPro } from './pro';
+import type { ProSource } from './proSource';
 
 /** The few state fields these helpers need. */
 interface LookFields {
-  entitlements: { pro: boolean; source: 'dev' | null };
+  entitlements: { pro: boolean; source: ProSource | null };
   settings: { palette: PaletteId; bgUri: string | null };
 }
 

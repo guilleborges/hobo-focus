@@ -1,7 +1,7 @@
 # Founding Members (closed-test program)
 
 Owner: product-manager. Builders: expo-react-native-expert (flag, state, claim logic, screens wiring), ui-designer (welcome letter, Founders' Ledger, badge, item art). Numbers: game-developer (**TBD-GD**). Copy: ux-microcopy-reviewer. Gate: qa-expert.
-Related: `phase-4.md` 4D (12+ testers, 14 days), `monetization.md` (the paid "Founder Pack" is a different thing, see Edge cases).
+Related: `phase-4.md` 4D (12+ testers, 14 days), `monetization.md` (the paid "Investor Pack" is a different thing, see Edge cases).
 
 **Story:** As a closed tester, I get a warm welcome, know exactly what Google needs from me, and get a small gift every day plus something rare every 3 days, so I stay opted in and open the app for 14 days. As the owner, I get real daily engagement so Play grants production access.
 
@@ -66,7 +66,7 @@ Full ledger table and item definitions: `src/data/founders.ts` (`FOUNDER_LEDGER`
 - Claim during focus: Bench card hidden; Ledger screen Claim button disabled with "The Board does not meet during focus."
 - Midnight while the app is open: the next `TICK` re-enables Claim.
 - Existing dev saves (owner's phone): enroll only if the running build has the flag.
-- Name clash: the free title is **"Founding Member"**; the paid Founder Pack keeps **"Founding Investor"**. Never mix their items.
+- Name clash: the free title is **"Founding Member"**; the paid Investor Pack keeps **"Founding Investor"**. Never mix their items.
 
 ## 7. Acceptance criteria
 - [ ] Unit tests: enroll only with flag on; status persists with flag off; one claim per day; missed days don't block; specials by claim count; 14 max; clock guard; migration from schema 8; founder items absent from shop, gifts, boxes, slot achievements; prop placeable without Pro for members only.

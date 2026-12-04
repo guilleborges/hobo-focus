@@ -163,7 +163,7 @@ describe('build flag', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const cfg = require('../app.config').default;
     delete process.env.EXPO_PUBLIC_FOUNDER_PROGRAM;
-    expect(cfg({ config: { name: 'x', slug: 'x', extra: { a: 1 } } }).extra).toEqual({ a: 1, founderProgram: false });
+    expect(cfg({ config: { name: 'x', slug: 'x', extra: { a: 1 } } }).extra).toEqual({ a: 1, founderProgram: false, store: 'play' });
     process.env.EXPO_PUBLIC_FOUNDER_PROGRAM = '1';
     expect(cfg({ config: { name: 'x', slug: 'x' } }).extra.founderProgram).toBe(true);
   });
@@ -654,7 +654,7 @@ describe('migrate from a schema 8 save', () => {
       entitlements: { pro: false, source: null },
     };
     const s = migrate(v8);
-    expect(s.schemaVersion).toBe(9);
+    expect(s.schemaVersion).toBe(10);
     expect(s.caps).toBe(321);
     expect(s.owned).toEqual(['newspaper', 'candle']);
     expect(s.stash).toEqual({ sock: 2 });

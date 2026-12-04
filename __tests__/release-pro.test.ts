@@ -63,8 +63,8 @@ describe('dev build (unchanged behavior)', () => {
 });
 
 describe('store purchase sources', () => {
-  it('trusts no source until Phase 4 adds real purchases', () => {
-    expect(STORE_PRO_SOURCES).toEqual([]);
+  it('trusts only real store purchase sources (never dev, never a store name)', () => {
+    expect(STORE_PRO_SOURCES).toEqual(['monthly', 'yearly', 'trial', 'lifetime']);
     expect(isStoreProSource('dev')).toBe(false);
     expect(isStoreProSource('play')).toBe(false);
     expect(isStoreProSource(null)).toBe(false);

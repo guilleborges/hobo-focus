@@ -59,7 +59,7 @@ describe('Founding Members', () => {
   it('migrates a schema 8 save with founder defaults', () => {
     const s = migrate({ schemaVersion: 8, caps: 5 });
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
     expect(s.founder).toEqual(founder.emptyFounder());
   });
 });

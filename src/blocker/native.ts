@@ -5,6 +5,7 @@
 import { Platform } from 'react-native';
 
 import { AppBlockerNative, BlockerTexts, LaunchableApp, loadAppBlocker } from '../../modules/app-blocker';
+import { appScheme } from '../billing/store';
 
 export type { LaunchableApp, BlockerTexts } from '../../modules/app-blocker';
 
@@ -81,7 +82,8 @@ export function protectedPackages(): string[] {
 
 export function startBlocking(packages: string[], endsAtMs: number, texts: BlockerTexts): boolean {
   try {
-    return native()?.startBlocking(packages, endsAtMs, { ...texts }) === true;
+    // `scheme`: where the "blocked" screen link points (Galaxy builds use their own scheme)
+    return native()?.startBlocking(packages, endsAtMs, { ...texts, scheme: appScheme() }) === true;
   } catch {
     return false;
   }
