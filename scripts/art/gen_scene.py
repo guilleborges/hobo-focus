@@ -1532,6 +1532,199 @@ def hamper():
     return ''.join(s)
 
 
+
+# =========================================================================== FOUNDERS (closed-test exclusives)
+# Spec: docs/specs/founding-members.md. Data entries live in src/data/founders.ts (game-developer);
+# these drawings are keyed by the same ids and fall back to the emoji until the data exists.
+VELVET, VELVET_S = '#7A2E3A', '#62232E'
+LEDGER_G, LEDGER_G_S = '#3E6B52', '#325743'
+BRASS, BRASS_S = '#D4AE3C', '#B08F28'
+GOLD_TAPE = '#E8C65A'
+BANKER, BANKER_S, BANKER_GLASS = '#3F7D5A', '#336A4B', '#7FBF93'
+
+
+def gold_seal(cx, cy, r, ribbons=True):
+    """A gold foil seal with two red ribbon tails (certificates, ledgers)."""
+    s = []
+    if ribbons:
+        for sgn in (-1, 1):
+            tail = poly([(cx + sgn * r * .2, cy), (cx + sgn * r * .9, cy + r * 1.9), (cx + sgn * r * .45, cy + r * 1.6),
+                         (cx + sgn * r * .1, cy + r * 1.95), (cx - sgn * r * .3, cy + r * .3)], 1.5, 0)
+            s.append(S(tail, RED, RED_S, dx=-2 * sgn, dy=0, sw=W['d']))
+    pts = []
+    for i in range(32):
+        a = math.pi * 2 * i / 32
+        rr = r if i % 2 == 0 else r * .84
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    s.append(S(cr(pts, t=0.7), GOLD, GOLD_S, dx=-r * .14, dy=-r * .14, sw=W['d']))
+    s.append(L(ell(cx, cy, r * .58), max(1.2, r * .09), GOLD_S))
+    s.append(star4(cx, cy, r * .42, '#F3D774', sw=max(1.2, r * .07)))
+    return ''.join(s)
+
+
+def founders_certificate():
+    """Founding Shareholder Certificate: a gilt frame hung by twine from a little signpost."""
+    s = [shadow(80, 150, 46, 5)]
+    # signpost with crossbar
+    s.append(oline('M80,148 L80,12', 6, WOOD))
+    s.append(oline('M30,16 L130,14', 5, WOOD))
+    s.append(S(ell(80, 14, 5), GOLD, sw=2.2))
+    # twine
+    s.append(L('M44,16 L50,38 M116,15 L110,38', 2, '#B98A5A'))
+    # frame + certificate
+    fr = rect(22, 36, 116, 86, 3)
+    s.append(S(fr, GOLD, GOLD_S, dx=-5, dy=-4))
+    paper = rect(31, 45, 98, 68, 2, 0)
+    inner = (fillp(paper, CREAM)
+             + fillp(rect(31, 104, 98, 9, 0, 0), '#F1E4C8')
+             + f'<path d="{rect(35, 49, 90, 60, 2, 0)}" fill="none" stroke="{GOLD_S}" stroke-width="1.4" stroke-dasharray="3 2"/>')
+    s.append(clipped(paper, inner))
+    s.append(f'<path d="{paper}" fill="none" stroke="{INK}" stroke-width="2.2"/>')
+    s.append(T(80, 64, 'FOUNDING', 11, INK, weight='900', fit=62))
+    s.append(T(80, 79, 'MEMBER', 11, RED, weight='900', fit=50))
+    s.append(L('M42,90 c10,-2 22,2 36,0 M42,98 c8,-1 16,1 24,0', 1.6, INK, ' opacity="0.45"'))
+    s.append(L('M84,102 c4,-6 8,4 12,-2 c3,-4 6,2 10,-1', 1.8, '#3F6FA8'))  # signature
+    s.append(gold_seal(112, 92, 11))
+    # corner ornaments
+    for (x, y) in ((26, 40), (134, 40), (26, 118), (134, 118)):
+        s.append(circ(x, y, 2.6, GOLD_S))
+    s.append(star4(146, 34, 6) + star4(14, 60, 4.5))
+    return ''.join(s)
+
+
+def founders_lamp():
+    """The Boardroom Lamp: a banker's lamp on two old ledgers. No desk, no plug, glowing anyway."""
+    s = [glow(80, 58, 58, GLOW, 0.14, 3), shadow(78, 148, 56, 6)]
+    # unplugged cord, curling to a plug lying on the grass
+    s.append(L('M104,128 C124,134 140,128 136,118 C132,110 120,120 128,132 C134,140 146,144 150,138', 2.6, INK))
+    s.append(S(rect(144, 132, 12, 9, 2), '#4A3F37', sw=2.2) + L('M156,134 l4,0 M156,139 l4,0', 1.8))
+    # two ledgers
+    s.append(S(rect(20, 126, 114, 18, 3), VELVET, VELVET_S, dx=-4, dy=-3))
+    s.append(fillp(rect(22, 129, 6, 12, 1, 0), CREAM) + L('M40,135 L120,135', 1.6, GOLD))
+    s.append(S(rect(28, 108, 100, 18, 3), LEDGER_G, LEDGER_G_S, dx=-4, dy=-3))
+    s.append(fillp(rect(120, 111, 6, 12, 1, 0), CREAM) + L('M40,117 L110,117', 1.6, GOLD))
+    s.append(S(rect(64, 112, 22, 9, 2), GOLD, sw=1.8))
+    # brass base + stem
+    s.append(S(ell(78, 104, 30, 7), BRASS, BRASS_S, dx=-4, dy=-2))
+    s.append(oline('M78,100 L78,62', 6, BRASS))
+    s.append(L('M104,66 L104,84', 1.8, BRASS_S))  # pull chain
+    s.append(S(ell(104, 87, 3.4), BRASS, sw=1.8))
+    # green glass shade (half-cylinder) with its glowing underside
+    s.append(S('M30,64 C30,40 126,40 126,64 C126,70 30,70 30,64 Z', BANKER, BANKER_S, dx=-7, dy=-5))
+    s.append(fillp('M34,64 C50,72 106,72 122,64 C106,68 50,68 34,64 Z', '#FFF1C2'))
+    s.append(L('M40,52 C56,44 74,42 92,43', 3, BANKER_GLASS, ' opacity="0.85"'))
+    s.append(S(ell(78, 40, 5), BRASS, sw=2.2))
+    s.append(fillp('M44,70 L112,70 L128,104 L28,104 Z', GLOW, ' opacity="0.22"'))
+    return ''.join(s)
+
+
+def founders_pavilion():
+    """The Founders' Pavilion: cardboard Greek temple, gold tape, velvet rope. Members only."""
+    s = [shadow(120, 226, 112, 10)]
+    # back wall (dark inside)
+    s.append(S(rect(36, 90, 168, 124, 3), '#5A4632'))
+    s.append(fillp(rect(40, 96, 160, 114, 2, 0), '#4A3A2A'))
+    # a velvet curtain inside, drawn back
+    s.append(S('M42,96 C54,130 50,170 44,210 L72,210 C64,170 62,128 64,96 Z', VELVET, VELVET_S, dx=-3, dy=0, sw=W['d']))
+    s.append(S('M198,96 C186,130 190,170 196,210 L168,210 C176,170 178,128 176,96 Z', VELVET, VELVET_S, dx=-3, dy=0, sw=W['d']))
+    s.append(oline('M60,150 C64,154 70,154 74,150', 2.2, GOLD) + oline('M166,150 C170,154 176,154 180,150', 2.2, GOLD))
+    # steps
+    s.append(S(rect(18, 208, 204, 12, 3), CARD_S, '#9C774F', dx=-4, dy=-3))
+    s.append(S(rect(28, 198, 184, 12, 3), CARD, CARD_S, dx=-4, dy=-3))
+    # columns: cardboard tubes with gold tape bands
+    for x in (40, 84, 142, 186):
+        col = rect(x - 9, 92, 18, 108, 4)
+        s.append(S(col, CARD, CARD_S, dx=-5, dy=0))
+        for y in (104, 186):
+            s.append(fillp(rect(x - 9, y, 18, 5, 0, 0), GOLD_TAPE) + L(f'M{x - 9},{y} L{x + 9},{y} M{x - 9},{y + 5} L{x + 9},{y + 5}', 1.4))
+        s.append(L(f'M{x - 3},110 L{x - 3},182', 1.4, CARD_S))
+        s.append(S(rect(x - 12, 86, 24, 8, 2), CARD_S, sw=2.6))
+    # pediment, then the entablature with its lettering on top
+    ped = poly([(14, 72), (120, 20), (226, 72)], 6)
+    s.append(S(ped, CARD, CARD_S, dx=-8, dy=-4, extra=cardboard_lines(30, 40, 210, 70, 12, 0.12)))
+    s.append(S(poly([(42, 64), (120, 32), (198, 64)], 3), CARD_S, sw=2.4))
+    s.append(gold_seal(120, 50, 10, ribbons=False))
+    s.append(S(rect(20, 68, 200, 22, 3), CARD, CARD_S, dx=-5, dy=-3))
+    s.append(fillp(rect(22, 70, 196, 3, 0, 0), GOLD_TAPE, ' opacity="0.9"'))
+    s.append(T(120, 86, 'FOUNDERS', 11, INK, weight='900', fit=90))
+    # flag on top
+    s.append(oline('M120,22 L120,2', 2.4, WOOD))
+    s.append(S(poly([(122, 2), (146, 8), (122, 15)], 2), GOLD, GOLD_S, dx=-2, dy=-1, sw=2.6))
+    # velvet rope on brass stanchions (Kevin is the bouncer)
+    for x in (70, 170):
+        s.append(oline(f'M{x},228 L{x},196', 4, BRASS))
+        s.append(S(ell(x, 194, 5), BRASS, sw=2.2) + S(ell(x, 229, 9, 3), BRASS, sw=2.2))
+    s.append(oline('M74,198 C100,220 140,220 166,198', 5, VELVET))
+    s.append(S(rect(108, 212, 24, 12, 2), CREAM, sw=2, extra=T(120, 221, 'MEMBERS', 5.5, INK)))
+    return ''.join(s)
+
+
+def founders_scissors_body(open_deg=6, x=80, y=96, rot=-18, k=1.0):
+    s = [f'<g transform="translate({f(x)} {f(y)}) rotate({rot}) scale({k})">']
+    for sgn in (-1, 1):
+        s.append(f'<g transform="rotate({sgn * open_deg})">')
+        blade = poly([(0, -4 * sgn), (60, -3 * sgn), (70, 0), (60, 4 * sgn), (0, 5 * sgn)], 3, 0)
+        s.append(S(blade, STEEL, STEEL_S if sgn > 0 else None, dx=0, dy=-3, sw=W['d'] + .4))
+        s.append(L('M10,-0.5 L56,-0.5', 1.4, CREAM, ' opacity="0.8"'))
+        s.append('</g>')
+        s.append(f'<g transform="rotate({180 - sgn * open_deg})">')
+        s.append(S(rect(0, -4, 14, 8, 2, 0), GOLD, sw=W['d']))
+        loop = (f'M14,{-4 if sgn < 0 else 4} C14,{-24 * sgn if sgn else 0} 46,{-24 * sgn} 46,{-8 * sgn} '
+                f'C46,{4 * sgn} 24,{6 * sgn} 14,{4 * sgn}')
+        loop = ell(32, -10 * sgn, 16, 11)
+        hole = ell(32, -10 * sgn, 9.5, 5.5)
+        s.append(f'<path d="{loop} {hole}" fill="{GOLD}" fill-rule="evenodd" stroke="{INK}" stroke-width="{f(W["d"] + .4)}"/>')
+        s.append(L(f'M22,{-15 * sgn} c4,-3 8,-4 12,-4', 1.6, '#F3D774'))
+        s.append('</g>')
+    s.append(S(ell(0, 0, 5), GOLD_S, sw=2.2))
+    s.append('</g>')
+    return ''.join(s)
+
+
+def scissors_idle():
+    """On a velvet cushion with tassels, a little red bow tied to the loops."""
+    s = [shadow(80, 140, 64, 6)]
+    cush = cr([(16, 114), (40, 100), (80, 98), (120, 100), (146, 114), (140, 132), (80, 138), (22, 132)])
+    s.append(S(cush, VELVET, VELVET_S, dx=-6, dy=-5))
+    s.append(L('M40,110 C60,116 100,116 122,110', 1.6, '#9B4A57'))
+    for (x, y) in ((16, 116), (146, 116)):
+        s.append(S(ell(x, y, 5), GOLD, sw=2) + L(f'M{x},{y + 4} l-3,12 M{x},{y + 4} l0,13 M{x},{y + 4} l3,12', 2, GOLD_S))
+    s.append(founders_scissors_body(4, 64, 102, -12, 1.0))
+    # bow
+    s.append(S(blob(34, 92, 9, 6, 7, .05, .3), RED, sw=2.2) + S(blob(50, 90, 9, 6, 7, .05, -.3), RED, sw=2.2) + S(ell(42, 92, 4), RED_S, sw=2))
+    s.append(star4(132, 76, 7) + star4(146, 92, 4.5))
+    return ''.join(s)
+
+
+def scissors_active():
+    """Snip! The ribbon is cut, both ends flutter, gold sparkles."""
+    s = [shadow(80, 146, 56, 6)]
+    # ribbon ends fluttering away from the cut
+    s.append(S('M6,96 C26,88 46,104 66,94 L68,106 C48,116 26,100 8,108 Z', RED, RED_S, dx=-2, dy=-3, sw=W['d'] + .4))
+    s.append(S('M98,92 C118,82 136,98 154,86 L156,98 C138,110 118,96 100,104 Z', RED, RED_S, dx=-2, dy=-3, sw=W['d'] + .4))
+    s.append(L('M66,94 l3,3 l-3,3 l3,3 M100,92 l-3,3 l3,3 l-3,3', 1.8))
+    s.append(founders_scissors_body(22, 72, 104, -70, 0.9))
+    for (x, y, r) in ((40, 60, 8), (122, 56, 9), (84, 36, 6), (26, 128, 5), (140, 124, 5)):
+        s.append(star4(x, y, r))
+    s.append(L('M62,64 l-6,-8 M100,62 l6,-8 M82,56 l0,-8', 2.4, INK, ' opacity="0.6"'))
+    return ''.join(s)
+
+
+def founder_plaque():
+    """Gold 'FOUNDER' plaque screwed to the bench's front rail (480x600 bench frame, right of the legs)."""
+    s = []
+    pl = rect(352, 406, 80, 22, 4)
+    s.append(S(pl, GOLD, GOLD_S, dx=-2, dy=-2, sw=2.6))
+    s.append(f'<path d="{rect(356, 409.5, 72, 15, 2, 0)}" fill="none" stroke="{GOLD_S}" stroke-width="1.2"/>')
+    s.append(T(392, 422, 'FOUNDER', 10.5, INK, weight='900', fit=56))
+    s.append(circ(357.5, 417, 1.8, INK) + circ(426.5, 417, 1.8, INK))
+    s.append(L('M360,410 L374,410', 1.4, '#F3D774'))
+    return ''.join(s)
+
+
+FOUNDER_DECOR_IDS = ('founders_certificate', 'founders_lamp', 'founders_pavilion')
+FOUNDER_PROP_IDS = ('founders_scissors',)
+
 # =========================================================================== registry
 SQUARE, SHELTER = 160, 240
 
@@ -1548,6 +1741,9 @@ DECOR_FNS = {
     'pigeon': (SQUARE, pigeon), 'plant': (SQUARE, plant), 'radio': (SQUARE, radio), 'painting': (SQUARE, painting),
     's_tinsel': (SQUARE, tinsel), 's_snowman': (SQUARE, snowman), 's_furcoat': (SQUARE, furcoat),
     's_parasol': (SQUARE, parasol),
+    # founder-only (closed test)
+    'founders_certificate': (SQUARE, founders_certificate), 'founders_lamp': (SQUARE, founders_lamp),
+    'founders_pavilion': (SHELTER, founders_pavilion),
 }
 SEAT_FNS = {'cart': cart, 'armchair': armchair, 's_flamingo': flamingo}
 PROP_FNS = {
@@ -1559,6 +1755,7 @@ PROP_FNS = {
     'tea_set': (tea_idle, tea_active),
     'branch_gym': (lambda: branch(False), lambda: branch(True)),
     'marshmallow_pit': (lambda: firepit(False), lambda: firepit(True)),
+    'founders_scissors': (scissors_idle, scissors_active),
 }
 MYSTERY_FNS = {'dumpster': crate, 'hamper': hamper}
 
@@ -1584,6 +1781,11 @@ def build():
                            'active': item(f'p{i}a{_short(k)}', SQUARE, 4.0, 2.6, fa, k + ' (in use)')}
     for i, (k, fn) in enumerate(MYSTERY_FNS.items()):
         out['mystery'][k] = item(f'm{i}{_short(k)}', SQUARE, 4.0, 2.6, fn, k)
+    # the founder plaque: same 480x600 frame as the bench, drawn right over it
+    reset('fplq')
+    W['o'], W['d'] = 3.0, 2.2
+    out['founder_plaque'] = svg(480, 600, founder_plaque(), 'Founding Member plaque')
+    W['o'], W['d'] = 4.0, 2.6
     return out
 
 
@@ -1611,6 +1813,7 @@ def data_ids():
         'seasonal': pairs(_read('src/data/seasonal.ts'), 'export const SEASONAL_DECOR'),
         'props': pairs(_read('src/data/props.ts'), 'export const PROPS'),
         'mystery': pairs(_read('src/data/mystery.ts')),
+        'founders': pairs(_read('src/data/founders.ts')) if os.path.exists(os.path.join(ROOT, 'src/data/founders.ts')) else [],
     }
 
 
@@ -1621,10 +1824,13 @@ def check(art):
         missing += [i for i, _ in ids[g] if i not in art['decor']]
     missing += [i for i, _ in ids['props'] if i not in art['props']]
     missing += [i for i, _ in ids['mystery'] if i not in art['mystery']]
-    all_ids = {i for g in ids.values() for i, _ in g}
+    # founder items (src/data/founders.ts) need art too; their art may land before the data does
+    founder_art = set(FOUNDER_DECOR_IDS) | set(FOUNDER_PROP_IDS)
+    missing += [i for i, _ in ids['founders'] if i.startswith('founders_') and i not in art['decor'] and i not in art['props']]
+    all_ids = {i for g in ids.values() for i, _ in g} | founder_art
     extra = [k for k in list(art['decor']) + list(art['props']) + list(art['mystery']) if k not in all_ids]
     counts = {g: len(v) for g, v in ids.items()}
-    if missing or extra or min(counts.values()) == 0:
+    if missing or extra or min(v for g, v in counts.items() if g != 'founders') == 0:
         raise SystemExit(f'ART/DATA MISMATCH  missing={missing} extra={extra} counts={counts}')
     return counts
 
@@ -1657,6 +1863,9 @@ def write_ts(art):
         f'export const PROP_SVG: Record<string, {{ idle: string; active: string }}> = {j(art["props"])};',
         '',
         f'export const MYSTERY_SVG: Record<string, string> = {j(art["mystery"])};',
+        '',
+        '/** Founding Member plaque: same 480x600 frame as BENCH_SVG, so it lines up when drawn right over the bench. */',
+        f'export const FOUNDER_PLAQUE_SVG: string = {j(art["founder_plaque"])};',
         '',
     ]
     os.makedirs(os.path.dirname(OUT_TS), exist_ok=True)

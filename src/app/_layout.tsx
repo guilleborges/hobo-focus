@@ -1,12 +1,13 @@
 // Root of the app: saved data + timer for every screen, the top bar
 // (logo + bottle caps), and the reward pop-up. Screens live in (tabs)/.
 
-import { Stack, router } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AchievementModal from '../components/AchievementModal';
+import FounderWelcomeModal from '../components/FounderWelcomeModal';
 import LetterModal from '../components/LetterModal';
 import RewardModal from '../components/RewardModal';
 import { activeName } from '../state/buddy';
@@ -35,8 +36,14 @@ function Shell() {
   useAppIconSync(state); // Pro app icon: switched when the app goes to the background (Expo Go skips it)
   useBlockerSync(state); // app blocker service: on during focus only (Expo Go skips it)
 
-  // One pop-up at a time: reward first, then achievements, then the weekly letter (rules in state/popups.ts).
-  const { showAchievements, letter } = globalPopups(state, !!reward);
+  // One pop-up at a time: reward, founder welcome, achievements, weekly letter (rules in state/popups.ts).
+  const onBench = usePathname() === '/';
+  const { welcome, showAchievements, letter } = globalPopups(state, !!reward, onBench);
+
+  // Founding Members: a flagged (closed test) build enrolls on first start, after the save has loaded.
+  useEffect(() => {
+    if (state.loaded && !state.founder.member) dispatch({ type: 'FOUNDER_ENROLL', at: Date.now() });
+  }, [state.loaded, state.founder.member, dispatch]);
 
   // Tapping a "time's up" notification opens the Bench
   useEffect(() => onNotificationTap(() => router.navigate('/')), []);
@@ -67,6 +74,14 @@ function Shell() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
 
       <RewardModal />
+      <FounderWelcomeModal
+        visible={welcome}
+        onClose={() => dispatch({ type: 'FOUNDER_WELCOME_SEEN' })}
+        onOpenLedger={() => {
+          dispatch({ type: 'FOUNDER_WELCOME_SEEN' });
+          router.push('/founders');
+        }}
+      />
       {showAchievements && <AchievementModal />}
       <LetterModal letter={letter} onClose={() => letter && dispatch({ type: 'READ_LETTER', id: letter.id })} />
 

@@ -143,7 +143,7 @@ describe('props data', () => {
   });
 
   it('every pose has a POSES entry, and only sleep is asleep', () => {
-    const poses: HoboPose[] = ['sit', 'sleep', 'read', 'play_music', 'eat', 'drink', 'wave', 'dance', 'stretch', 'pet', 'warm_hands', 'point', 'celebrate', 'sulk'];
+    const poses: HoboPose[] = ['sit', 'sleep', 'read', 'play_music', 'eat', 'drink', 'wave', 'dance', 'stretch', 'pet', 'warm_hands', 'point', 'celebrate', 'sulk', 'cut_ribbon'];
     for (const pose of poses) expect(POSES[pose]).toBeDefined();
     expect(Object.keys(POSES).sort()).toEqual([...poses].sort());
     for (const [pose, def] of Object.entries(POSES)) expect(def.awake).toBe(pose !== 'sleep');

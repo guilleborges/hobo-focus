@@ -39,6 +39,8 @@ import { isStoreProSource } from './proSource';
 import { PaletteId, isPaletteId } from '../theme';
 import { AppIconId, isAppIconId } from './appIcon';
 import { BlockerSettings, DEFAULT_BLOCKER, cleanBlocker } from '../blocker/rules';
+import { FounderState, canClaim, cleanFounder, emptyFounder, founderProgramOn } from './founder';
+import { isFounderItem, ledgerDay } from '../data/founders';
 import { SubTask, Tag, Task, TASK_TITLE_MAX, dayKey, addDays, nextDue } from '../tasks/logic';
 
 export type { SubTask, Tag, Task } from '../tasks/logic';
@@ -130,11 +132,13 @@ export interface State {
   // ---- Phase 2.6: interactive props ----
   placedProps: Partial<Record<AnchorId, string>>; // anchor -> prop id (Pro props stay here, hidden, if Pro ends)
   entitlements: { pro: boolean; source: 'dev' | null }; // Phase 4 adds store sources
+  // ---- Founding Members (closed test) ----
+  founder: FounderState; // member forever once enrolled by a flagged build
 }
 
 const STORAGE_KEY = 'hobodoro-state-v1'; // never change this, or everyone loses their data
 const BACKUP_KEY = 'hobodoro-state-backup';
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 export const MAX_SESSIONS = 5000;
 
 export const initialState: State = {
@@ -185,6 +189,7 @@ export const initialState: State = {
   activeBuddy: DEFAULT_BUDDY_ID,
   placedProps: {},
   entitlements: { pro: false, source: null },
+  founder: emptyFounder(),
 };
 
 /** Fills in missing timer fields (Phase 1 timers had only kind/startedAt/endsAt/minutes). */
@@ -334,6 +339,9 @@ export function migrate(raw: unknown): State {
   // Version 7 -> 8: app blocker (off, empty list, disclosure not accepted).
   s.settings.blocker = cleanBlocker(rs.blocker);
 
+  // Version 8 -> 9: Founding Members (not a member, nothing claimed). Status is never dropped once saved.
+  s.founder = cleanFounder(r.founder);
+
   s.schemaVersion = SCHEMA_VERSION;
   return s;
 }
@@ -377,7 +385,11 @@ type Action =
   | { type: 'READ_LETTER'; id: string }
   | { type: 'BUY_BUDDY'; id: string; at: number }
   | { type: 'SET_BUDDY'; id: string }
-  | { type: 'OPEN_MYSTERY'; boxId: string; result: MysteryResult; at: number }
+  | { type: 'OPEN_MYSTERY'; boxId: string; result: MysteryResult; at: number; free?: boolean } // free = the founder ledger's crate
+  // Founding Members
+  | { type: 'FOUNDER_ENROLL'; at: number }
+  | { type: 'FOUNDER_WELCOME_SEEN' }
+  | { type: 'FOUNDER_CLAIM'; at: number }
   // Interactive props
   | { type: 'PLACE_PROP'; propId: string; anchor?: AnchorId; replace?: AnchorId }
   | { type: 'REMOVE_PROP'; anchor: AnchorId }
@@ -502,7 +514,7 @@ export function reducer(state: State, action: Action): State {
     case 'BUY': {
       const at = action.at ?? Date.now();
       const d = findAnyDecor(action.decorId);
-      if (!d || state.owned.includes(d.id) || state.caps < d.price) return state;
+      if (!d || isFounderItem(d.id) || state.owned.includes(d.id) || state.caps < d.price) return state; // founder items are never sold
       if (!canBuyNow(d, at)) return state; // seasonal item, out of season ("Sold out for the season")
       const next = {
         ...state,
@@ -696,9 +708,13 @@ export function reducer(state: State, action: Action): State {
     case 'OPEN_MYSTERY': {
       // The roll happens outside (random); here we check the price and apply the result.
       const box = findMysteryBox(action.boxId);
-      if (!box || state.caps < box.price) return state;
+      if (!box) return state;
+      // A free box (founder ledger crate) must be waiting; it costs nothing and counts as no spending.
+      const free = action.free === true;
+      if (free ? state.founder.freeBox !== box.id : state.caps < box.price) return state;
+      const price = free ? 0 : box.price;
       const r = action.result;
-      let next: State = { ...state, caps: state.caps - box.price };
+      let next: State = { ...state, caps: state.caps - price, ...(free ? { founder: { ...state.founder, freeBox: null } } : {}) };
       let legendary = 0;
       if (r.kind === 'gift') {
         if (!findGift(r.giftId)) return state;
@@ -707,15 +723,41 @@ export function reducer(state: State, action: Action): State {
       } else if (r.kind === 'decor') {
         const d = findAnyDecor(r.decorId);
         // Already owned (e.g. the roll used an old list): no charge, nothing happens
-        if (!d || state.owned.includes(d.id)) return state;
+        if (!d || isFounderItem(d.id) || state.owned.includes(d.id)) return state;
         next.owned = [...next.owned, d.id];
         next.equipped = { ...next.equipped, [d.slot]: d.id };
       } else {
         next.caps += Math.max(0, r.caps); // whole pool owned: money back instead
       }
       next.lifetime = { ...next.lifetime, mystery: next.lifetime.mystery + 1, legendary: next.lifetime.legendary + legendary };
-      next = track(next, action.at, (c) => ({ ...c, spent: c.spent + box.price, mystery: c.mystery + 1 }));
+      next = track(next, action.at, (c) => ({ ...c, spent: c.spent + price, mystery: c.mystery + 1 }));
       return checkAchievements(next, action.at);
+    }
+
+    // ---- Founding Members ----
+    case 'FOUNDER_ENROLL':
+      // Only a flagged (closed test) build enrolls; once a member, always a member.
+      if (state.founder.member || !founderProgramOn()) return state;
+      return { ...state, founder: { ...state.founder, member: true, enrolledAt: action.at } };
+    case 'FOUNDER_WELCOME_SEEN':
+      if (!state.founder.member || state.founder.welcomeSeen) return state;
+      return { ...state, founder: { ...state.founder, welcomeSeen: true } };
+    case 'FOUNDER_CLAIM': {
+      // One claim per local day, not a member / finished / clock wound back = no-op. Reward by claim count.
+      const f = state.founder;
+      if (state.active?.kind === 'focus') return state; // the Board does not meet during focus
+      if (!canClaim(f, action.at)) return state;
+      const day = ledgerDay(f.claims.length + 1);
+      if (!day) return state;
+      const next: State = {
+        ...state,
+        caps: state.caps + day.caps,
+        founder: { ...f, claims: [...f.claims, dayKey(action.at)], ...(day.boxId ? { freeBox: day.boxId } : {}) },
+      };
+      if (day.decorId && !next.owned.includes(day.decorId)) next.owned = [...next.owned, day.decorId];
+      if (day.buddyId && !next.ownedBuddies.includes(day.buddyId)) next.ownedBuddies = [...next.ownedBuddies, day.buddyId];
+      // The prop needs no list: owning it comes from the claim count (ownsFounderItem)
+      return next;
     }
 
     // ---- Interactive props ----

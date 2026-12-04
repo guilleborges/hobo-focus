@@ -7,7 +7,9 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
-import { AchievementArt } from '../art/items/ItemArt';
+import { AchievementArt, FounderArt } from '../art/items/ItemArt';
+import { FOUNDER_TITLE } from '../data/founders';
+import { hasFounderTitle } from '../state/founder';
 
 export default function AchievementsScreen() {
   const C = useTheme();
@@ -18,6 +20,16 @@ export default function AchievementsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <ScreenHeader title="Honorary Titles" sub={`${got} of ${ACHIEVEMENTS.length} earned. Each one pays bottle caps, once.`} />
+      {/* Founding Members title (closed testers who finished the Founders' Ledger). Pays nothing extra. */}
+      {hasFounderTitle(state.founder) && (
+        <View style={styles.card}>
+          <FounderArt name="medal" size={56} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{FOUNDER_TITLE}</Text>
+            <Text style={styles.desc}>Finished the Founders' Ledger. Forever.</Text>
+          </View>
+        </View>
+      )}
       {ACHIEVEMENTS.map((a) => {
         const at = state.achievements[a.id];
         const unlocked = at !== undefined;

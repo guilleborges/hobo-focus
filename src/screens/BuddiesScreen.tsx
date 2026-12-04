@@ -7,9 +7,11 @@ import HoboArt from '../art/HoboArt';
 import HoboScene from '../components/HoboScene';
 import ScreenHeader from '../components/ScreenHeader';
 import { BUDDIES, Buddy, DEFAULT_BUDDY_ID } from '../data/buddies';
+import { FOUNDER_BUDDIES } from '../data/founders';
 import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName } from '../state/buddy';
 import { useStore } from '../state/store';
+import { hasFounderTitle } from '../state/founder';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
 
@@ -21,7 +23,9 @@ export default function BuddiesScreen() {
   const { state, dispatch } = useStore();
   const current = activeBuddy(state);
   const [previewId, setPreviewId] = useState(current.id);
-  const preview = BUDDIES.find((b) => b.id === previewId) ?? current;
+  // Founder-only buddies (never for sale) show up once earned on the Founders' Ledger
+  const list: Buddy[] = [...BUDDIES, ...FOUNDER_BUDDIES.filter((b) => state.ownedBuddies.includes(b.id))];
+  const preview = list.find((b) => b.id === previewId) ?? current;
   const focusing = state.active?.kind === 'focus';
 
   // Sir Reginald may have a custom name; the others use their own names.
@@ -54,9 +58,10 @@ export default function BuddiesScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <ScreenHeader title="Hobo Buddies" sub="Recruit associates. Only one gets the bench at a time." />
-      <HoboScene sleeping={false} equipped={state.equipped} look={preview.look} buddyId={preview.id} speech={preview.lines[0]} height={220} />
+      <HoboScene
+        founderPlaque={hasFounderTitle(state.founder)} sleeping={false} equipped={state.equipped} look={preview.look} buddyId={preview.id} speech={preview.lines[0]} height={220} />
 
-      {BUDDIES.map((b) => {
+      {list.map((b) => {
         const owned = state.ownedBuddies.includes(b.id);
         const onBench = current.id === b.id;
         return (

@@ -583,6 +583,22 @@ def i_jar():
     return o
 
 
+def i_founder():
+    """The Founders' Ledger: a green leather ledger, gold corners, a gold ribbon bookmark."""
+    lg, lg_s = '#3E6B52', '#325743'
+    o = s_(rect(8, 6, 40, 40, 2.6), C['cream'], rect(8, 36, 41, 41), C['cup_s'], sw=3.0)  # page edges
+    o += ln('M38,12 V37 M41,10 V38', 1.2, C['cup_s'])
+    o += s_(rect(6, 4, 36, 40, 3), lg, rect(30, 3, 37, 41), lg_s)
+    o += s_(rect(6, 4, 11, 40, 2), '#7A2E3A', sw=2.6)  # spine
+    o += ln('M6.5,11 H10.5 M6.5,37 H10.5', 1.6, C['gold'])
+    o += s_(poly([(36, 4), (42, 4), (42, 10)]), C['gold'], sw=2.0) + s_(poly([(36, 40), (42, 40), (42, 34)]), C['gold'], sw=2.0)
+    o += s_(rect(17, 14, 35, 26, 1.4), C['cream'], sw=2.2)
+    o += ln('M20,18.4 H32 M20,22 H29', 1.6, lg_s)
+    o += tline('M26,40 V47', 3.2, C['gold'])
+    o += s_(poly([(23, 44), (29, 44), (29, 47.5), (26, 46), (23, 47.5)]), C['gold'], sw=1.8)
+    return o
+
+
 UI_ICONS = [
     ('timer', i_timer, None), ('stopwatch', i_stopwatch, None), ('settings', i_settings, None),
     ('buddies', i_buddies, None), ('streak', i_streak, None), ('plan', i_plan, None),
@@ -593,6 +609,7 @@ UI_ICONS = [
     ('postpone', i_postpone, None), ('edit', i_edit, None), ('focus', i_focus, (TINT_CREAM, TINT_CREAM_S)),
     ('add', i_add, (TINT_CREAM, TINT_CREAM_S)), ('season', i_season, None), ('clipboard', tasks, None),
     ('palette', i_palette, None), ('shield', i_shield, None), ('portrait', i_portrait, None), ('lock', i_lock, None), ('jar', i_jar, None),
+    ('founder', i_founder, None),
 ]
 
 

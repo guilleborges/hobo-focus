@@ -1,15 +1,17 @@
-// One place to look up ANY decoration: normal catalog decor or seasonal decor.
+// One place to look up ANY decoration: normal catalog decor, seasonal decor or founder decor.
 // Use findAnyDecor() everywhere instead of findDecor(), so seasonal items
 // (Tinsel Scarf, Snowman Butler...) show up in the scene and the shop all year once owned.
 
 import { DECOR, Decor } from '../data/catalog';
 import { SEASONAL_DECOR, SeasonalDecor, findSeasonalDecor, isAvailable } from '../data/seasonal';
 import { MONTH_NAMES } from '../utils/dates';
+import { findFounderDecor } from '../data/founders';
 
 export const ALL_DECOR: Decor[] = [...DECOR, ...SEASONAL_DECOR];
 
+// Also finds founder-only decor (Founding Members ledger), which is never in ALL_DECOR / the shop.
 export const findAnyDecor = (id: string): Decor | SeasonalDecor | undefined =>
-  DECOR.find((d) => d.id === id) ?? findSeasonalDecor(id);
+  DECOR.find((d) => d.id === id) ?? findSeasonalDecor(id) ?? findFounderDecor(id);
 
 /** True if this decor is a seasonal one. */
 export const isSeasonal = (d: Decor): d is SeasonalDecor => Array.isArray((d as SeasonalDecor).months);

@@ -18,6 +18,7 @@
 // Keys without a sound file are silent (never a crash).
 
 import type { PropDef } from '../props/types';
+import { findFounderProp } from './founders';
 
 /** Most props a user can have in the scene at once. */
 export const MAX_PLACED_PROPS = 3;
@@ -492,4 +493,5 @@ export const PROPS: PropDef[] = [
   },
 ];
 
-export const findProp = (id: string): PropDef | undefined => PROPS.find((p) => p.id === id);
+// Founder-only props (Ribbon-Cutting Scissors) live in founders.ts, never in PROPS; lookups find them too.
+export const findProp = (id: string): PropDef | undefined => PROPS.find((p) => p.id === id) ?? findFounderProp(id);

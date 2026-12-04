@@ -12,6 +12,7 @@ import { activeBuddy, activeName } from '../state/buddy';
 import { onDuty, shownBackground } from '../state/looks';
 import { isPro, visibleProps } from '../state/pro';
 import { useStore } from '../state/store';
+import { hasFounderTitle } from '../state/founder';
 import { WALLPAPER, captureWallpaper, cleanSharedLeftover, deleteTemp, keepSharedCapture, saveToGallery, shareImage } from '../state/wallpaper';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { ProBadge } from '../art/ui/Icons';
@@ -118,8 +119,8 @@ export default function WallpaperScreen() {
   const buddy = activeBuddy(state);
   const pro = isPro(state);
   const photo = shownBackground(state);
-  const { placedProps, entitlements } = state;
-  const placed = useMemo(() => visibleProps({ placedProps, entitlements }), [placedProps, entitlements]);
+  const { placedProps, entitlements, founder } = state;
+  const placed = useMemo(() => visibleProps({ placedProps, entitlements, founder }), [placedProps, entitlements, founder]);
 
   // The preview keeps the 1080:2340 shape, scaled to fit the screen.
   const maxH = Math.max(320, winH - 300);
@@ -214,6 +215,7 @@ export default function WallpaperScreen() {
           {photo ? <PhotoSky uri={photo} /> : <WallpaperSky time={time} />}
         </View>
         <HoboScene
+        founderPlaque={hasFounderTitle(state.founder)}
           sleeping={false}
           pose="sit"
           still

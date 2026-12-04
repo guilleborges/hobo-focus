@@ -721,6 +721,108 @@ def medal(aid, locked):
     return muted(frame) + muted(disc_l) + sil
 
 
+
+# =========================================================================== FOUNDERS (closed test, spec founding-members.md)
+# FOUNDER_SVG keys: badge, medal, medalLocked, stampPaid, sealSpecial, sealGrand, cellLocked. All 160x160.
+LEDGER_G, LEDGER_G_S = g.LEDGER_G, g.LEDGER_G_S
+VELVET, VELVET_S = g.VELVET, g.VELVET_S
+
+
+def c_founder():
+    """Medal center (100 box): a tiny cardboard pavilion with a gold pennant."""
+    s = []
+    s.append(S(rect(22, 74, 56, 8, 2), CARD_S, sw=None))
+    for x in (30, 44, 56, 70):
+        s.append(S(rect(x - 4, 46, 8, 28, 2), CARD, CARD_S, dx=-2, dy=0))
+    s.append(S(rect(20, 38, 60, 9, 2), CARD, CARD_S, dx=-2, dy=-2))
+    s.append(S(poly([(16, 40), (50, 18), (84, 40)], 4), CARD, CARD_S, dx=-3, dy=-2))
+    s.append(S(ell(50, 32, 4), GOLD, sw=1.8))
+    s.append(cm.line('M50,19 L50,6', 2.4) + S(poly([(51, 6), (64, 9), (51, 13)], 1.5), GOLD, sw=2))
+    return ''.join(s)
+
+
+def founder_badge():
+    """The Founding Member badge: a gold bench-plaque rosette (small, reads at 16-24 dp)."""
+    s = [shadow(80, 146, 44, 5)]
+    for sgn in (-1, 1):
+        tail = poly([(80 + sgn * 6, 96), (80 + sgn * 30, 150), (80 + sgn * 18, 140), (80 + sgn * 10, 152), (80 - sgn * 4, 100)], 2)
+        s.append(S(tail, RED, RED_S, dx=-2 * sgn, dy=0))
+    s.append(g.gold_seal(80, 70, 52, ribbons=False))
+    s.append(S(rect(44, 58, 72, 26, 4), CREAM, '#EADFCB', dx=-2, dy=-2, sw=3))
+    s.append(T(80, 77, 'FOUNDER', 12, INK, weight='900', fit=60))
+    return ''.join(s)
+
+
+def stamp_paid():
+    """Rubber stamp, slightly crooked, inky: a claimed ledger day."""
+    ink, ink_s = '#B23A2E', '#93301F'
+    s = ['<g transform="rotate(-14 80 80)" opacity="0.92">']
+    s.append(f'<path d="{rect(18, 50, 124, 60, 10)}" fill="none" stroke="{ink}" stroke-width="7"/>')
+    s.append(f'<path d="{rect(27, 59, 106, 42, 6)}" fill="none" stroke="{ink}" stroke-width="2.4"/>')
+    s.append(T(80, 96, 'PAID', 30, ink, weight='900', fit=86))
+    # dry-ink speckles
+    for (x, y, r) in ((40, 56, 2.2), (120, 104, 2.6), (96, 62, 1.6), (30, 100, 1.8), (132, 72, 1.4)):
+        s.append(circ(x, y, r, '#F6EFE2'))
+    s.append(f'<circle cx="150" cy="40" r="3" fill="{ink_s}" opacity="0.6"/>')
+    s.append('</g>')
+    return ''.join(s)
+
+
+def seal_special():
+    """Red wax seal with a gold star: special days 3, 6, 9, 12."""
+    s = [shadow(80, 146, 40, 5)]
+    pts = []
+    rnd = g._rng[0]
+    for i in range(18):
+        a = math.pi * 2 * i / 18
+        r = 50 + rnd.uniform(-4, 5)
+        pts.append((80 + r * math.cos(a), 78 + r * math.sin(a)))
+    s.append(S(cr(pts, t=0.8), RED, RED_S, dx=-6, dy=-6))
+    s.append(S(ell(80, 78, 34), '#B8403C', RED_S, dx=-3, dy=-3, sw=2.6))
+    s.append(star4(80, 78, 22, GOLD, sw=2.4))
+    s.append(cm.line('M54,52 C60,46 68,44 74,44', 3, '#E9877A'))
+    return ''.join(s)
+
+
+def seal_grand():
+    """Day 14: the big gold seal with ribbons and a tiny top hat (Chairman Pemberton's day)."""
+    s = [shadow(80, 150, 44, 5)]
+    s.append(g.gold_seal(80, 66, 54, ribbons=True))
+    s.append(S(rect(64, 46, 32, 28, 3), '#2E2A2A', '#1E1A1A', dx=-3, dy=0, sw=3))
+    s.append(S(rect(52, 72, 56, 8, 3), '#2E2A2A', sw=3))
+    s.append(fillp(rect(64, 64, 32, 5, 0, 0), RED))
+    return ''.join(s)
+
+
+def cell_locked():
+    """A not-yet ledger day: a little brass padlock on a ledger corner."""
+    s = [shadow(80, 146, 36, 5)]
+    s.append(cm.line('M60,76 V56 C60,30 100,30 100,56 V76', 9 + 2 * 4, INK) + cm.line('M60,76 V56 C60,30 100,30 100,56 V76', 9, C['iron']))
+    s.append(S(rect(42, 70, 76, 64, 8), GOLD, GOLD_S, dx=-6, dy=-5))
+    s.append(S(ell(80, 96, 8), INK, sw=0) + cm.line('M80,100 V116', 6))
+    return ''.join(s)
+
+
+def founder_medal(locked):
+    rib, rib_s = GOLD, GOLD_S
+    frame = medal_frame(VELVET, VELVET_S)
+    disc = S(ell(MCX, MCY, R_IN), '#FFF3D6', '#F1E0B8', dx=-3, dy=-3, sw=2.6)
+    sc = R_IN * 2 / 100 * 0.86
+    g.W['o'], g.W['d'] = 4.2, 2.8
+    center = grp(c_founder(), f'translate({f(MCX - 50 * sc)} {f(MCY - 50 * sc)}) scale({f(sc)})')
+    g.W['o'], g.W['d'] = 4.0, 2.6
+    if not locked:
+        return frame + disc + center
+    sil = re.sub(r'(fill|stroke)="#[0-9A-Fa-f]{6}"', lambda m: f'{m.group(1)}="{SIL}"', center)
+    sil = re.sub(r' opacity="[0-9.]+"', '', sil)
+    return muted(frame) + muted(S(ell(MCX, MCY, R_IN), DISC_LOCKED, sw=2.6)) + sil
+
+
+FOUNDER_FNS = {
+    'badge': founder_badge, 'medal': lambda: founder_medal(False), 'medalLocked': lambda: founder_medal(True),
+    'stampPaid': stamp_paid, 'sealSpecial': seal_special, 'sealGrand': seal_grand, 'cellLocked': cell_locked,
+}
+
 # =========================================================================== halo (dark palettes)
 HALO, HALO_EXTRA = '#F4ECDD', 9  # rim ≈ 2.5-3 dp at the sizes the app uses
 
@@ -756,6 +858,10 @@ def build():
             'locked': item(f'al{i}{k[:5]}', 160, 4.0, 2.6, lambda: medal(k, True), k + ' (locked)'),
         }
     out['medal_halo'] = halo(item('mh', 160, 4.0, 2.6, lambda: medal_frame(GOLD, GOLD_S), 'medal rim'))
+    out['founder'], out['founder_halo'] = {}, {}
+    for i, (k, fn) in enumerate(FOUNDER_FNS.items()):
+        out['founder'][k] = item(f'fo{i}{k[:5]}', 160, 4.0, 2.6, fn, k)
+        out['founder_halo'][k] = halo(out['founder'][k])
     return out
 
 
@@ -800,6 +906,11 @@ def write_ts(art):
         '',
         '/** The same rim for every medal (all medals share one frame). */',
         f'export const MEDAL_HALO_SVG: string = {j(art["medal_halo"])};',
+        '',
+        '/** Founding Members art (badge, title medal, Founders\' Ledger stamps and seals). */',
+        'export type FounderArtName = ' + ' | '.join(f"'{k}'" for k in art['founder']) + ';',
+        f'export const FOUNDER_SVG: Record<FounderArtName, string> = {j(art["founder"])};',
+        f'export const FOUNDER_HALO_SVG: Record<FounderArtName, string> = {j(art["founder_halo"])};',
         '',
     ]
     os.makedirs(os.path.dirname(OUT_TS), exist_ok=True)

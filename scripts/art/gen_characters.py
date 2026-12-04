@@ -33,9 +33,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'src', 'art', 'characters', 'poses.generated.ts')
 
 POSES = ['sit', 'sleep', 'read', 'play_music', 'eat', 'drink', 'wave', 'dance',
-         'stretch', 'pet', 'warm_hands', 'point', 'celebrate', 'sulk']
+         'stretch', 'pet', 'warm_hands', 'point', 'celebrate', 'sulk', 'cut_ribbon']
 HATS = ['beanie', 'tophat', 'cap', 'none']
-BUDDIES = ['reginald', 'tony', 'doug', 'gus', 'marmalade', 'fifi']
+BUDDIES = ['reginald', 'tony', 'doug', 'gus', 'marmalade', 'fifi', 'pemberton']
 
 # Buddy-variable colors become tokens (filled in by compose.ts).
 TOKENS = ['HAT', 'HAT_S', 'COAT', 'COAT_S', 'SKIN', 'SKIN_S', 'NOSE', 'NOSE_S', 'BLUSH',
@@ -671,6 +671,53 @@ def warm_glow():
     return ''.join(s)
 
 
+RIBBON_RED, RIBBON_RED_S = '#C44536', '#A3362B'
+STEEL, STEEL_S = '#C9CED1', '#A9B0B4'
+
+
+def scissors(x, y, ang, opening=14, k=1.0):
+    """Giant ceremonial scissors (founders_scissors): gold finger loops at the pivot side,
+    long steel blades along +x from the pivot (x, y). `opening` = half-angle of the blades."""
+    s = []
+    for sgn in (-1, 1):
+        a = sgn * opening
+        blade = cr([(0, -3 * sgn), (40, -5 * sgn), (84, -2 * sgn), (90, 0), (80, 3 * sgn), (40, 4 * sgn), (0, 4 * sgn)], t=0.6)
+        s.append(f'<g transform="rotate({a})">' + shape(blade, STEEL, 'M0,1 L92,1 L92,12 L0,12 Z' if sgn > 0 else None, STEEL_S, sw=2.6)
+                 + line('M10,-1 L74,-1', 1.6, WHITE, ' opacity="0.7"') + '</g>')
+        # handle shank + gold finger loop, on the other side of the pivot
+        b = -sgn * opening
+        s.append(f'<g transform="rotate({180 + b})">'
+                 + shape(cr([(0, -4), (16, -5), (18, 5), (0, 4)]), P['gold'], sw=2.6)
+                 + f'<path d="M18,-13 a14,13 0 1,0 0.1,0 Z M22,-7 a9,7.5 0 1,0 0.1,0 Z" transform="translate(12 13)" '
+                   f'fill="{P["gold"]}" fill-rule="evenodd" stroke="{INK}" stroke-width="2.6"/>'
+                 + '</g>')
+    s.append(f'<circle cx="0" cy="0" r="5" fill="{P["gold_s"]}" stroke="{INK}" stroke-width="2.4"/>')
+    return f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)}) scale({k})">' + ''.join(s) + '</g>'
+
+
+def ribbon_cut():
+    """A red ceremonial ribbon in front of the knees with a big bow, freshly snipped on the right."""
+    s = []
+    left = 'M14,430 C90,446 170,452 240,450 C300,448 360,444 402,438 L404,452 C360,458 300,462 240,464 C170,466 90,460 12,444 Z'
+    s.append(shape(left, RIBBON_RED, 'M14,452 C120,466 300,470 404,452 L404,470 L14,470 Z', RIBBON_RED_S, sw=2.6))
+    s.append(line('M404,438 l4,4 l-4,3 l4,4 l-4,3', 2.2))  # frayed snip
+    right = 'M430,432 C446,430 460,428 474,430 L474,444 C460,442 446,444 432,448 Z'
+    s.append(shape(right, RIBBON_RED, None, None, sw=2.6))
+    # bow
+    for sgn in (-1, 1):
+        loop = cr([(240, 456), (240 + sgn * 22, 436), (240 + sgn * 38, 444), (240 + sgn * 34, 466), (240 + sgn * 14, 462)])
+        s.append(shape(loop, RIBBON_RED, f'M{240 + sgn * 10},458 L{240 + sgn * 44},458 L{240 + sgn * 44},474 L{240 + sgn * 10},474 Z', RIBBON_RED_S, sw=2.6))
+        tail = f'M{240 + sgn * 4},462 L{240 + sgn * 18},500 L{240 + sgn * 24},492 L{240 + sgn * 30},498 L{240 + sgn * 12},460 Z'
+        s.append(shape(tail, RIBBON_RED_S, sw=2.4))
+    s.append(shape(cr([(232, 448), (248, 448), (250, 462), (230, 462)]), RIBBON_RED_S, sw=2.4))
+    # celebratory sparkles at the cut
+    for (x, y, r) in ((418, 410, 7), (446, 470, 5), (392, 474, 4)):
+        d = (f'M{x},{y - r} Q{x + r * .2},{y - r * .2} {x + r},{y} Q{x + r * .2},{y + r * .2} {x},{y + r} '
+             f'Q{x - r * .2},{y + r * .2} {x - r},{y} Q{x - r * .2},{y - r * .2} {x},{y - r} Z')
+        s.append(shape(d, P['gold'], sw=1.8))
+    return ''.join(s)
+
+
 # =========================================================================== poses
 A_SH, B_SH = (182, 292), (298, 292)
 
@@ -681,12 +728,13 @@ FACES = {  # eyes, brows, mouth
     'dance': ('wide', 'raised', 'grin'), 'stretch': ('squeeze', 'squeeze', 'yawn'),
     'pet': ('open', 'tender', 'aww'), 'warm_hands': ('happy', 'raised', 'smile'),
     'point': ('wide', 'read', 'o'), 'celebrate': ('wide', 'raised', 'grin'), 'sulk': ('sulk', 'angry', 'frown'),
+    'cut_ribbon': ('smug', 'raised', 'grin'),
 }
 HEAD_TF = {'sleep': 'rotate(9 240 270)', 'play_music': 'rotate(-4 240 270)', 'pet': 'rotate(-7 240 270)',
            'point': 'rotate(5 240 270)', 'sulk': 'rotate(-8 240 270)', 'wave': 'rotate(4 240 270)',
-           'celebrate': 'rotate(-3 240 270)', 'stretch': 'rotate(-3 240 270)'}
+           'celebrate': 'rotate(-3 240 270)', 'stretch': 'rotate(-3 240 270)', 'cut_ribbon': 'rotate(-5 240 270)'}
 TORSO_TF = {'dance': 'rotate(-6 240 430)'}
-MONOCLE_POPPED = {'sleep', 'dance', 'celebrate'}
+MONOCLE_POPPED = {'sleep', 'dance', 'celebrate', 'cut_ribbon'}
 
 
 def arms_layers(pose):
@@ -742,6 +790,11 @@ def arms_layers(pose):
         a = sleeve([A_SH, (150, 350), (312, 346)], patch=True)
         b = sleeve([B_SH, (330, 356), (200, 374)])
         return [], [g(a, gid='arm_right'), g(b + hand(200, 374, 186, 'grip', flip=True), gid='arm_left'), steam_puff()]
+    if pose == 'cut_ribbon':  # "I declare this bench... open." (founders_scissors)
+        a = sleeve([A_SH, (138, 300), (128, 228)], patch=True)
+        b = sleeve([B_SH, (346, 352), (370, 404)])
+        return [], [g(a + hand(128, 228, -98, 'open'), gid='arm_right'), ribbon_cut(),
+                    g(b, gid='arm_left'), hand(370, 404, 46, 'fist', flip=True), scissors(390, 418, 44, 17, 0.8)]
     raise ValueError(pose)
 
 
@@ -869,6 +922,66 @@ def lashes(pose):
     return ''.join(s)
 
 
+PINSTRIPE, PIN_LINE = '#4A4E5A', '#C9C2B4'
+TARTAN, TARTAN_S = '#8C3B3B', '#6E2E2E'
+
+
+def waistcoat():
+    """Chairman Pemberton's pinstripe waistcoat, sewn from patches, with a watch chain."""
+    s = []
+    vest = cr([(214, 300), (240, 306), (266, 300), (268, 352), (262, 404), (240, 416), (218, 404), (212, 352)], t=0.7)
+    common._cid[0] += 1
+    cid = f'{common._pfx[0]}{common._cid[0]}'
+    stripes = ''.join(line(f'M{x},296 L{x + 2},420', 1.2, PIN_LINE, ' opacity="0.75"') for x in range(216, 268, 7))
+    patch = (f'<path d="M244,350 L266,348 L267,372 L245,374 Z" fill="{TARTAN}"/>'
+             + line('M244,357 L267,355 M244,366 L267,364 M252,349 L253,374 M260,348 L261,373', 1.4, TARTAN_S))
+    s.append(f'<path d="{vest}" fill="{PINSTRIPE}"/><clipPath id="{cid}"><path d="{vest}"/></clipPath>'
+             f'<g clip-path="url(#{cid})">{stripes}{patch}'
+             f'<path d="M250,300 L280,300 L280,420 L254,420 Z" fill="{INK}" opacity="0.18"/></g>')
+    s.append(line('M244,350 L266,348 L267,372 L245,374 Z', 1.4, INK, ' stroke-dasharray="2.6 2.4"'))
+    s.append(f'<path d="{vest}" fill="none" stroke="{INK}" stroke-width="{SW}"/>')
+    s.append(line('M240,306 L240,414', 1.8))
+    for y in (328, 352, 376, 398):
+        s.append(f'<circle cx="236" cy="{y}" r="3.2" fill="{P["gold"]}" stroke="{INK}" stroke-width="1.8"/>')
+    # watch chain into the patch pocket
+    s.append(line('M236,376 C242,392 254,390 258,372', 2.6, P['gold_s']) + line('M236,376 C242,392 254,390 258,372', 1.4, P['gold']))
+    return ''.join(s)
+
+
+def chain_of_office():
+    """A mayoral chain of office (bottle caps on string) with a gold medallion: he IS the Board."""
+    s = []
+    pts = []
+    for i in range(11):
+        t = i / 10
+        x = 196 + 88 * t
+        y = 300 + 46 * math.sin(math.pi * t)
+        pts.append((x, y))
+    for i, (x, y) in enumerate(pts):
+        if i in (0, 10):
+            continue
+        s.append(f'<circle cx="{f(x)}" cy="{f(y)}" r="5" fill="{P["gold"]}" stroke="{INK}" stroke-width="1.8" stroke-dasharray="2 1.2"/>')
+    s.append(f'<circle cx="240" cy="364" r="13" fill="{P["gold"]}" stroke="{INK}" stroke-width="2.6"/>')
+    s.append(f'<circle cx="240" cy="364" r="8" fill="none" stroke="{P["gold_s"]}" stroke-width="2"/>')
+    s.append(line('M235,366 L245,366 M236,361 L244,361 M237,366 L237,370 M243,366 L243,370', 1.6))  # tiny bench
+    s.append(line('M233,358 C235,356 238,355 240,355', 1.6, WHITE, ' opacity="0.8"'))
+    return ''.join(s)
+
+
+def carnation():
+    """A red carnation tucked into the top-hat band (follows the hat's tilt)."""
+    s = ['<g transform="rotate(9 258 168)">']
+    s.append(line('M288,152 L280,166', 2.6, '#5E7F4E'))
+    cx, cy = 290, 146
+    for i in range(7):
+        a = math.radians(i * 360 / 7)
+        px, py = cx + math.cos(a) * 6, cy + math.sin(a) * 6
+        s.append(f'<circle cx="{f(px)}" cy="{f(py)}" r="5" fill="#D9534F" stroke="{INK}" stroke-width="1.8"/>')
+    s.append(f'<circle cx="{cx}" cy="{cy}" r="4.4" fill="#B8403C"/>')
+    s.append('</g>')
+    return ''.join(s)
+
+
 def accessories(buddy, pose):
     back = neck = face = front = ''
     if buddy == 'reginald':
@@ -889,6 +1002,9 @@ def accessories(buddy, pose):
         back = long_hair()
         neck = pearls()
         face = veil() + lashes(pose)
+    elif buddy == 'pemberton':
+        back = waistcoat() + chain_of_office()
+        face = carnation()
     return {'back': back, 'neck': neck, 'face': face, 'front': front}
 
 

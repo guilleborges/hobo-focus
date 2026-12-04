@@ -21,4 +21,5 @@ export const POSES = {
   point:      { awake: true,  eyes: 'open',   badge: '👉', body: 'lean' },
   celebrate:  { awake: true,  eyes: 'open',   badge: '🎉', body: 'hop' },
   sulk:       { awake: true,  eyes: 'open',   badge: '💢', body: 'shake' },
+  cut_ribbon: { awake: true,  eyes: 'open',   badge: '✂️', body: 'bob' },
 } satisfies Record<string, PoseDef>;

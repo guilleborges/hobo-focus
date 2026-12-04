@@ -12,7 +12,17 @@ import { useTheme } from '../../theme';
 import { SvgArt } from '../SvgArt';
 import { findGift } from '../../data/catalog';
 import { findAchievement } from '../../data/achievements';
-import { ACHIEVEMENT_SVG, GIFT_HALO_SVG, GIFT_SVG, MEDAL_HALO_SVG } from './items.generated';
+import {
+  ACHIEVEMENT_SVG,
+  FOUNDER_HALO_SVG,
+  FOUNDER_SVG,
+  GIFT_HALO_SVG,
+  GIFT_SVG,
+  MEDAL_HALO_SVG,
+  type FounderArtName,
+} from './items.generated';
+
+export type { FounderArtName };
 
 /** A label makes the drawing one accessible image; null hides it from screen readers (decorative). */
 function a11y(label: string | null) {
@@ -69,6 +79,37 @@ export const AchievementArt = memo(function AchievementArt({
   const name = label === undefined ? `${a?.title ?? 'Honorary title'}${unlocked ? '' : ' (locked)'}` : label;
   if (!art) return <Fallback emoji={unlocked ? (a?.emoji ?? '❔') : '🔒'} size={size} label={name} faded={!unlocked} />;
   return <Art xml={unlocked ? art.unlocked : art.locked} halo={MEDAL_HALO_SVG} size={size} label={name} />;
+});
+
+/**
+ * Founding Members art (spec docs/specs/founding-members.md): 'badge' (Founding Member badge),
+ * 'medal' / 'medalLocked' (title medal), and the Founders' Ledger cells: 'stampPaid' (claimed day),
+ * 'sealSpecial' (days 3, 6, 9, 12), 'sealGrand' (day 14), 'cellLocked' (not yet).
+ * `label` works like GiftArt: leave it out for a default name, null = decorative.
+ */
+const FOUNDER_LABEL: Record<FounderArtName, string> = {
+  badge: 'Founding Member badge',
+  medal: 'Founding Member medal',
+  medalLocked: 'Founding Member medal (locked)',
+  stampPaid: 'Paid',
+  sealSpecial: 'Special day',
+  sealGrand: 'Grand day',
+  cellLocked: 'Locked',
+};
+
+export const FounderArt = memo(function FounderArt({
+  name,
+  size = 48,
+  label,
+}: {
+  name: FounderArtName;
+  size?: number;
+  label?: string | null;
+}) {
+  const xml = FOUNDER_SVG[name];
+  const text = label === undefined ? FOUNDER_LABEL[name] : label;
+  if (!xml) return <Fallback emoji="🏅" size={size} label={text} />;
+  return <Art xml={xml} halo={FOUNDER_HALO_SVG[name]} size={size} label={text} />;
 });
 
 const styles = StyleSheet.create({

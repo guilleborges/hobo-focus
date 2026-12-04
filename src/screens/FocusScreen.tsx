@@ -12,6 +12,7 @@ import { shownBackground } from '../state/looks';
 import { claimableCount } from '../state/progress';
 import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
+import { hasFounderTitle, showBenchCard } from '../state/founder';
 import { globalPopups } from '../state/popups';
 import { useReward, useTimer } from '../state/timer';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
@@ -52,8 +53,8 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
   const sleeping = focusing && !paused && !active?.timeUp;
 
   // Props in the park (only the ones the user can use: Pro props hide when Pro ends)
-  const { placedProps, entitlements } = state;
-  const placed = useMemo(() => visibleProps({ placedProps, entitlements }), [placedProps, entitlements]);
+  const { placedProps, entitlements, founder } = state;
+  const placed = useMemo(() => visibleProps({ placedProps, entitlements, founder }), [placedProps, entitlements, founder]);
   const placedDefs = useMemo(() => placed.map((x) => x.prop), [placed]);
   const { reward } = useReward();
   const modalOpen = globalPopups(state, !!reward).modalOpen; // pause prop moves under any global pop-up
@@ -109,6 +110,7 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <HoboScene
+        founderPlaque={hasFounderTitle(state.founder)}
         sleeping={sleeping}
         equipped={state.equipped}
         look={buddy.look}
@@ -171,6 +173,14 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
           {justFinished && (
             <Pressable style={styles.secondary} onPress={tap(t.startBreak)}>
               <Text style={styles.secondaryText}>Take a {t.nextBreakMin}-min break</Text>
+            </Pressable>
+          )}
+
+          {/* Founding Members: today's ledger gift is waiting (gone once claimed, never during focus) */}
+          {showBenchCard(state.founder, Date.now(), focusing) && (
+            <Pressable style={styles.founderCard} onPress={tap(() => router.push('/founders'))} accessibilityRole="button" accessibilityLabel="Founders' Ledger: the Board has left you something">
+              <UiIcon name="founder" size={26} />
+              <Text style={styles.questText}>The Board has left you something</Text>
             </Pressable>
           )}
 
@@ -258,6 +268,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   primaryOutline: { borderColor: C.accent },
   secondaryText: { color: C.inkSoft, fontWeight: '700', fontSize: 15 },
   questChip: { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  founderCard: { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 2, borderColor: C.cap, ...shadow },
   questText: { fontWeight: '800', color: C.ink },
   badge: { backgroundColor: C.accent, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { color: C.onAccent, fontWeight: '800', fontSize: 12 },

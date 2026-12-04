@@ -8,6 +8,8 @@ import HoboScene from '../components/HoboScene';
 import MysteryModal from '../components/MysteryModal';
 import { DecorArt, MysteryArt, PropArt } from '../art/SceneArt';
 import { DECOR, Decor, SLOT_LABELS, Slot } from '../data/catalog';
+import { FOUNDER_DECOR, FOUNDER_PROPS } from '../data/founders';
+import { ownsFounderItem } from '../state/founder';
 import { MYSTERY_BOXES, MysteryBox, MysteryResult, rollMystery } from '../data/mystery';
 import { MAX_PLACED_PROPS, PROPS, findProp } from '../data/props';
 import { AnchorId, PropDef } from '../props/types';
@@ -17,6 +19,7 @@ import { playSfx } from '../sound/sfx';
 import { activeBuddy, activeName, activePronouns } from '../state/buddy';
 import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } from '../state/decor';
 import { StoreAction, reducer, useStore } from '../state/store';
+import { hasFounderTitle } from '../state/founder';
 import { isDevBuild } from '../state/devFlag';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon, ProBadge, UiIcon } from '../art/ui/Icons';
@@ -37,14 +40,17 @@ export default function ShopScreen() {
 
   // Seasonal items show up while in season, and forever once owned
   const seasonal = SEASONAL_DECOR.filter((d) => d.slot === slot && (isAvailable(d, today) || state.owned.includes(d.id)));
-  const items: Decor[] = [...seasonal, ...DECOR.filter((d) => d.slot === slot)];
+  // Founder-only decor (never sold) shows up once earned on the Founders' Ledger
+  const founderDecor = FOUNDER_DECOR.filter((d) => d.slot === slot && state.owned.includes(d.id));
+  const items: Decor[] = [...founderDecor, ...seasonal, ...DECOR.filter((d) => d.slot === slot)];
   const inSeason = SEASONAL_DECOR.some((d) => isAvailable(d, today));
   const collection = currentCollection(today);
 
   // ---- Props ----
   const focusing = state.active?.kind === 'focus'; // read-only while focusing
   const shown = visibleProps(state);
-  const sortedProps = [...PROPS.filter((p) => !p.pro), ...PROPS.filter((p) => p.pro)]; // free prop first
+  const founderProps = FOUNDER_PROPS.filter((p) => ownsFounderItem(state.founder, p.id)); // earned on the ledger only
+  const sortedProps = [...founderProps, ...PROPS.filter((p) => !p.pro), ...PROPS.filter((p) => p.pro)]; // free prop first
   const [club, setClub] = useState<PropDef | null>(null); // "Private Club" sheet for a locked prop
   const [swap, setSwap] = useState<{ prop: PropDef; anchors: AnchorId[] } | null>(null); // "replace which?" sheet
   // A session starting closes both sheets for good (they must not pop back when it ends)
@@ -157,6 +163,7 @@ export default function ShopScreen() {
       <Text style={styles.sub}>Decorate {activeName(state)}'s corner of the park.</Text>
 
       <HoboScene
+        founderPlaque={hasFounderTitle(state.founder)}
         sleeping={false}
         equipped={state.equipped}
         look={activeBuddy(state).look}

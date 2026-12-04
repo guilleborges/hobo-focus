@@ -1,6 +1,8 @@
 // Collectible hobo buddies. Pure data, no side effects.
 // Prices assume ~110 caps/day for a 3-sessions-a-day player (sessions + quests).
 
+import { findFounderBuddy } from './founders';
+
 export type HatStyle = 'beanie' | 'tophat' | 'cap' | 'none';
 
 export interface BuddyLook {
@@ -130,4 +132,5 @@ export function pronouns(b: Pick<Buddy, 'pronoun'>) {
   };
 }
 
-export const findBuddy = (id: string) => BUDDIES.find((b) => b.id === id);
+// Founder-only buddies (Chairman Pemberton) live in founders.ts, never in BUDDIES; lookups find them too.
+export const findBuddy = (id: string): Buddy | undefined => BUDDIES.find((b) => b.id === id) ?? findFounderBuddy(id);

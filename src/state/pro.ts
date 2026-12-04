@@ -3,12 +3,15 @@
 
 import { MAX_PLACED_PROPS, findProp } from '../data/props';
 import { ANCHORS, AnchorId, PropDef } from '../props/types';
+import { isFounderItem } from '../data/founders';
+import { ownsFounderItem } from './founder';
 
 /** The few state fields these helpers need (keeps this file free of store imports). */
 export interface ProFields {
   entitlements: { pro: boolean; source: 'dev' | null };
   placedProps: Partial<Record<AnchorId, string>>;
   active?: { kind: string } | null; // only canPlace looks at this (no moving props while focusing)
+  founder?: { member: boolean; claims: string[] }; // founder props: usable once earned on the ledger (no Pro needed)
 }
 
 /** Is the user a Pro member right now? (Phase 4 adds real store purchases.) */
@@ -16,8 +19,9 @@ export function isPro(s: Pick<ProFields, 'entitlements'>): boolean {
   return !!s.entitlements?.pro;
 }
 
-/** Free props: everyone. Pro props: Pro members only. */
+/** Free props: everyone. Pro props: Pro members only. Founder props: members who earned them (Pro or not). */
 export function canUseProp(s: ProFields, prop: PropDef): boolean {
+  if (isFounderItem(prop.id)) return ownsFounderItem(s.founder, prop.id);
   return !prop.pro || isPro(s);
 }
 

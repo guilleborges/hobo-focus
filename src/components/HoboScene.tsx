@@ -10,7 +10,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Defs, LinearGradient, RadialGradient, Rect, Stop, Svg } from 'react-native-svg';
 import HoboArt from '../art/HoboArt';
-import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
+import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, FounderPlaque, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
 import { BuddyLook, DEFAULT_BUDDY_ID, findBuddy } from '../data/buddies';
 import { Slot } from '../data/catalog';
 import { poseArt, propVisual } from '../props/art';
@@ -36,6 +36,7 @@ interface Props {
   time?: TimeOfDay; // override the time of day (wallpaper chips)
   still?: boolean; // no breathing, no body motion, no Zzz (wallpaper capture)
   rounded?: boolean; // default true; false = square corners (wallpaper)
+  founderPlaque?: boolean; // Founding Member: gold plaque on the bench (members who finished the ledger only)
   backgroundUri?: string; // custom photo (Pro): replaces the drawn sky/park; decor, bench, buddy and props stay
 }
 
@@ -193,7 +194,7 @@ function DecorAt({ id, box, layout }: { id?: string; box: UnitBox; layout: Layou
 }
 
 /** The seat: the bench, or the equipped seat decor in the same 480x600 frame. */
-const Seat = memo(function Seat({ id, layout }: { id: string; layout: Layout }) {
+const Seat = memo(function Seat({ id, layout, plaque = false }: { id: string; layout: Layout; plaque?: boolean }) {
   const { s, offX } = layout;
   return (
     <View
@@ -201,6 +202,12 @@ const Seat = memo(function Seat({ id, layout }: { id: string; layout: Layout }) 
       style={{ position: 'absolute', left: offX + FRAME.x * s, bottom: (BG_H - FRAME.y - FRAME.h) * s, width: FRAME.w * s, height: FRAME.h * s }}
     >
       {id === 'bench' ? <Bench width={FRAME.w * s} /> : <DecorArt id={id} size={FRAME.h * s} />}
+      {/* Same 480x600 frame as the bench, drawn on top of it. Never on other seats, never for non-founders. */}
+      {plaque && id === 'bench' && (
+        <View testID="founder-plaque" style={StyleSheet.absoluteFill}>
+          <FounderPlaque width={FRAME.w * s} />
+        </View>
+      )}
     </View>
   );
 });
@@ -358,6 +365,7 @@ function HoboScene({
   time: timeProp,
   still = false,
   rounded = true,
+  founderPlaque = false,
   backgroundUri,
 }: Props) {
   const reduceMotion = useReduceMotion();
@@ -443,7 +451,7 @@ function HoboScene({
       <DecorAt id={equipped.extra} box={layout.extra} layout={layout} />
       <DecorAt id={equipped.floor} box={layout.floor} layout={layout} />
 
-      <Seat id={equipped.seat ?? 'bench'} layout={layout} />
+      <Seat id={equipped.seat ?? 'bench'} layout={layout} plaque={founderPlaque} />
 
       {/* The hobo: tap area = his body; the drawing hangs out of it to fill the frame */}
       <Pressable

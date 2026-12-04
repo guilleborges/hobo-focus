@@ -14,6 +14,9 @@ import { blockerAvailable, canDrawOverlays, hasUsageAccess, openOverlaySettings,
 import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
 import { ProBadge, UiIcon } from '../art/ui/Icons';
+import { FounderArt } from '../art/items/ItemArt';
+import { FOUNDER_TITLE } from '../data/founders';
+import { feedbackEmail, feedbackMailto, hasFounderTitle, showLedger } from '../state/founder';
 
 // Small helpers for the settings card
 type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
@@ -191,6 +194,12 @@ export default function SettingsScreen() {
           onEndEditing={() => dispatch({ type: 'RENAME', name: name.trim() || 'Sir Reginald' })}
           maxLength={24}
         />
+        {hasFounderTitle(state.founder) && (
+          <View style={styles.founderTitle}>
+            <FounderArt name="badge" size={22} label={null} />
+            <Text style={styles.founderTitleText}>{FOUNDER_TITLE}</Text>
+          </View>
+        )}
 
         <Text style={styles.label}>Timer mode</Text>
         <View style={styles.chips}>
@@ -441,6 +450,35 @@ export default function SettingsScreen() {
         )}
       </View>
 
+      {/* Founding Members (closed testers, forever). Feedback is never rewarded (Play policy). */}
+      {showLedger(state.founder) && (
+        <View style={[styles.card, { marginTop: 16 }]}>
+          <View style={styles.cardHead}>
+            <UiIcon name="founder" size={26} />
+            <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Founding Members</Text>
+          </View>
+          <Pressable style={styles.row} onPress={() => router.push('/founders')} accessibilityRole="button" accessibilityLabel="Founders' Ledger">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Founders' Ledger</Text>
+              <Text style={styles.muted}>Daily gifts from the Board, and the welcome letter.</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
+          </Pressable>
+          <Pressable
+            style={styles.row}
+            onPress={() => Linking.openURL(feedbackMailto()).catch(() => Alert.alert('No email app', `No email app found. Write to ${feedbackEmail()} from any device; the Board reads everything.`))}
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Send feedback</Text>
+              <Text style={styles.muted}>Tell the Board what's broken or boring.</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
+          </Pressable>
+        </View>
+      )}
+
       {/* Sir Reginald's Private Club: soft paywall for Pro looks (never during focus) */}
       <Modal visible={club && !focusing} transparent animationType="slide" onRequestClose={() => setClub(false)}>
         <Pressable style={styles.backdrop} onPress={() => setClub(false)}>
@@ -515,6 +553,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: '800', color: C.ink, marginBottom: 2 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, minHeight: 48 },
+  founderTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  founderTitleText: { fontWeight: '800', color: C.cap, fontSize: 13 },
   chev: { fontSize: 26, color: C.inkSoft, paddingHorizontal: 6 },
   miniBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent, marginLeft: 8 },
   miniBtnText: { color: C.onAccent, fontWeight: '800' },

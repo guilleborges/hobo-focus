@@ -13,6 +13,7 @@ import {
   BENCH_SVG,
   DECOR_FRAME,
   DECOR_SVG,
+  FOUNDER_PLAQUE_SVG,
   MYSTERY_SVG,
   PROP_SVG,
   type TimeOfDay,
@@ -48,6 +49,14 @@ export const Background = memo(function Background({ time, width }: { time: Time
 /** The park bench, in the shared 480x600 character frame (seat top at y≈400). */
 export const Bench = memo(function Bench({ width = 240 }: { width?: number }) {
   return <SvgArt xml={BENCH_SVG} width={width} height={(width * 600) / 480} />;
+});
+
+/**
+ * The gold "FOUNDER" plaque on the bench's front rail (Founding Members). Same 480x600 frame as <Bench>:
+ * draw it with the same width, right over the bench (only for the plain park bench, not other seats).
+ */
+export const FounderPlaque = memo(function FounderPlaque({ width = 240 }: { width?: number }) {
+  return <SvgArt xml={FOUNDER_PLAQUE_SVG} width={width} height={(width * 600) / 480} />;
 });
 
 /**
