@@ -7,7 +7,7 @@
 // scales it all, so the scene looks the same at any height (220-320 dp).
 
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Defs, LinearGradient, RadialGradient, Rect, Stop, Svg } from 'react-native-svg';
 import HoboArt from '../art/HoboArt';
 import { BACKGROUND_VIEWBOX, BENCH_PLACEMENT, Background, Bench, DecorArt, PropArt, TimeOfDay, timeOfDay } from '../art/SceneArt';
@@ -104,6 +104,26 @@ type Layout = ReturnType<typeof sceneLayout>;
 
 // ---------------------------------------------------------------- pieces
 
+/**
+ * The phone's "Remove animations / reduce motion" setting (same pattern as useHoboBehavior).
+ * When on, the scene shows still poses: no breathing, no body loops, no prop loops, a static Zzz.
+ */
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((on) => alive && setReduce(on))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => alive && setReduce(on));
+    return () => {
+      alive = false;
+      sub?.remove?.();
+    };
+  }, []);
+  return reduce;
+}
+
 /** The current hour; updates when the hour changes (the scene is memoized, so it can't rely on parent re-renders). */
 function useHour() {
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -193,9 +213,11 @@ const PlacedProp = memo(function PlacedProp({
   box,
   layout,
   onPress,
+  calm = false,
 }: {
   prop: PropDef;
   anim: PropAnim;
+  calm?: boolean; // reduce motion: show the "in use" art, but don't move it
   box: UnitBox;
   layout: Layout;
   onPress?: (id: string) => void;
@@ -204,6 +226,10 @@ const PlacedProp = memo(function PlacedProp({
 
   useEffect(() => {
     v.stopAnimation();
+    if (calm) {
+      v.setValue(0);
+      return;
+    }
     if (anim === 'none') {
       Animated.timing(v, { toValue: 0, duration: 200, useNativeDriver: true }).start();
       return;
@@ -225,7 +251,7 @@ const PlacedProp = memo(function PlacedProp({
     }
     loop.start();
     return () => loop.stop();
-  }, [anim, v]);
+  }, [anim, v, calm]);
 
   // Animated nodes are built once per animation type, not on every render
   const { transform, glowOpacity } = useMemo(() => {
@@ -334,6 +360,8 @@ function HoboScene({
   rounded = true,
   backgroundUri,
 }: Props) {
+  const reduceMotion = useReduceMotion();
+  const calm = still || reduceMotion; // no motion loops at all
   const breathe = useRef(new Animated.Value(0)).current;
   const zzz = useRef(new Animated.Value(0)).current;
 
@@ -348,7 +376,7 @@ function HoboScene({
 
   const poseId: HoboPose = pose ?? (sleeping ? 'sleep' : 'sit');
   const poseDef: PoseDef = POSES[poseId];
-  const bodyMotion = useBodyMotion(still ? 'none' : poseDef.body);
+  const bodyMotion = useBodyMotion(calm ? 'none' : poseDef.body);
   const poseImage = poseArt(poseId);
   // No look and no buddy given: it's Sir Reginald. A look without an id gets no signature extras.
   const buddyId = buddyIdProp ?? (look ? undefined : DEFAULT_BUDDY_ID);
@@ -356,7 +384,7 @@ function HoboScene({
   const hoboName = (buddyId && findBuddy(buddyId)?.name) || 'The hobo';
 
   useEffect(() => {
-    if (still) {
+    if (calm) {
       breathe.setValue(0);
       return;
     }
@@ -368,15 +396,15 @@ function HoboScene({
     );
     loop.start();
     return () => loop.stop();
-  }, [sleeping, breathe, still]);
+  }, [sleeping, breathe, calm]);
 
   useEffect(() => {
-    if (poseId !== 'sleep' || still) return;
+    if (poseId !== 'sleep' || calm) return;
     zzz.setValue(0);
     const loop = Animated.loop(Animated.timing(zzz, { toValue: 1, duration: 2400, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [poseId, zzz, still]);
+  }, [poseId, zzz, calm]);
 
   const hourTime = timeOfDay(useHour());
   const time = timeProp ?? hourTime;
@@ -461,6 +489,7 @@ function HoboScene({
           layout={layout}
           anim={activeProp?.propId === prop.id ? activeProp.anim : 'none'}
           onPress={onPressProp}
+          calm={calm}
         />
       ))}
 
@@ -471,7 +500,7 @@ function HoboScene({
           style={[
             styles.zzz,
             { left: offX + (FRAME.x + 330 * BENCH_PLACEMENT.scale) * s, bottom: (BG_H - FRAME.y - 70 * BENCH_PLACEMENT.scale) * s, fontSize: Math.max(14, 64 * s) },
-            zzzStyle,
+            reduceMotion ? zzzStaticStyle(Math.max(14, 64 * s)) : zzzStyle,
           ]}
         >
           Z z z
@@ -488,6 +517,9 @@ function HoboScene({
     </View>
   );
 }
+
+/** Reduce motion: one still Zzz, nudged down and right so it sits beside his hat, not clipped by the scene top. */
+const zzzStaticStyle = (fontSize: number) => ({ opacity: 0.9, transform: [{ translateY: fontSize * 0.9 }, { translateX: fontSize * 0.9 }] });
 
 // memo: the Bench re-renders every 500 ms while the timer runs; the scene only redraws when its props change.
 export default memo(HoboScene);

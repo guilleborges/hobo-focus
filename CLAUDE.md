@@ -76,7 +76,6 @@ Nothing is "done" until `npm test` and `npm run typecheck` both pass.
 - [ ] **Post-launch:** Focus Together rooms and cloud sync (backend)
 
 ## Known follow-ups (before Play Store / Phase 4)
-- Reduce-motion setting should also stop the hobo's body motion (`src/components/HoboScene.tsx`) — ui-designer
 - Align `docs/specs/interactive-props.md` wording with the shipped copy — product-manager
 - App blocker: works on Galaxy S10e / Android 12 when "Display over other apps" is granted (bounces the blocked app); without it, notification only. Play may question SYSTEM_ALERT_WINDOW: explain it in the listing/privacy policy, or drop it and keep notification-only — product-manager
 - Play Store listing needs a privacy policy covering usage data (app blocker) — product-manager
