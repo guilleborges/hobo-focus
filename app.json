@@ -18,11 +18,13 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.guilleborges.hobodoro",
-      "permissions": [
+      "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.ACCESS_MEDIA_LOCATION"
       ]
     },
     "web": {
@@ -37,9 +39,7 @@
           "photosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
           "savePhotosPermission": "Hobodoro saves Sir Reginald's portrait to your gallery.",
           "isAccessMediaLocationEnabled": false,
-          "granularPermissions": [
-            "photo"
-          ]
+          "granularPermissions": []
         }
       ],
       [
@@ -104,7 +104,8 @@
           }
         ]
       ],
-      "./modules/app-blocker/app.plugin.js"
+      "./modules/app-blocker/app.plugin.js",
+      "./plugins/withWallpaperStorage.js"
     ],
     "scheme": "hobodoro",
     "experiments": {

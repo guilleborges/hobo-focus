@@ -35,6 +35,7 @@ import { findProp } from '../data/props';
 import { ANCHORS, AnchorId } from '../props/types';
 import { canPlace, isPro } from './pro';
 import { isDevBuild } from './devFlag';
+import { isStoreProSource } from './proSource';
 import { PaletteId, isPaletteId } from '../theme';
 import { AppIconId, isAppIconId } from './appIcon';
 import { BlockerSettings, DEFAULT_BLOCKER, cleanBlocker } from '../blocker/rules';
@@ -316,8 +317,9 @@ export function migrate(raw: unknown): State {
   s.placedProps = cleanPlacedProps(r.placedProps);
   const e = isObj(r.entitlements) ? r.entitlements : {};
   s.entitlements = e.pro === true ? { pro: true, source: e.source === 'dev' ? 'dev' : null } : { pro: false, source: null };
-  // The "Pro (testing)" toggle is for dev builds only: a release build never keeps a dev-made Pro
-  if (s.entitlements.source === 'dev' && !isDevBuild()) s.entitlements = { pro: false, source: null };
+  // Release builds only trust Pro from a real store purchase. None exists yet (Phase 4 adds Google Play
+  // Billing), so in a release build ANY saved Pro is dropped: dev-made, source-less, or a made-up source.
+  if (s.entitlements.pro && !isDevBuild() && !isStoreProSource(e.source)) s.entitlements = { pro: false, source: null };
 
   // Version 5 -> 6: looks (palette, custom background) and the always-visible timer notification.
   const rs: Record<string, any> = isObj(r.settings) ? r.settings : {};
