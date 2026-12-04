@@ -42,6 +42,26 @@ export function openUsageAccessSettings(): boolean {
   }
 }
 
+/** "Display over other apps" granted? Then Android 10+ lets the blocker bring Hobodoro to the front. */
+export function canDrawOverlays(): boolean {
+  try {
+    const m = native();
+    return typeof m?.canDrawOverlays === 'function' && m.canDrawOverlays() === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the phone's "Display over other apps" page for Hobodoro. */
+export function openOverlaySettings(): boolean {
+  try {
+    const m = native();
+    return typeof m?.openOverlaySettings === 'function' && m.openOverlaySettings() === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function listLaunchableApps(): Promise<LaunchableApp[]> {
   try {
     const apps = (await native()?.listLaunchableApps()) ?? [];

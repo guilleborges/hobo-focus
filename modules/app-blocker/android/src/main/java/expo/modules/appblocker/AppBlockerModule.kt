@@ -6,6 +6,7 @@ import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
@@ -26,6 +27,22 @@ class AppBlockerModule : Module() {
 
     Function("openUsageAccessSettings") {
       val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try {
+        (appContext.currentActivity ?: context).startActivity(intent)
+        true
+      } catch (e: Exception) {
+        false
+      }
+    }
+
+    // "Display over other apps": when granted, Android 10+ lets the service bring Hobodoro to the front.
+    Function("canDrawOverlays") {
+      canDrawOverlays(context)
+    }
+
+    Function("openOverlaySettings") {
+      val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       try {
         (appContext.currentActivity ?: context).startActivity(intent)
         true
@@ -72,6 +89,10 @@ internal fun hasUsageAccess(ctx: Context): Boolean {
   }
   return mode == AppOpsManager.MODE_ALLOWED
 }
+
+/** "Display over other apps" granted (always true before Android 6, where it is granted at install). */
+internal fun canDrawOverlays(ctx: Context): Boolean =
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.canDrawOverlays(ctx) else true
 
 private fun launcherIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 

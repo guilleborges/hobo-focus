@@ -1,6 +1,8 @@
 // Runs ONLY during a focus session. About once a second it asks UsageStatsManager which app is in
-// front; if it's on the block list, it brings Hobodoro forward on hobodoro://blocked. If Android
-// refuses that (background activity start limits), it posts a heads-up notification instead.
+// front; EVERY time a blocked app comes to the front (again), it brings Hobodoro forward on
+// hobodoro://blocked (at most once per COOLDOWN_MS, so it can never loop). Android 10+ only allows
+// that from the background when the user granted "Display over other apps"; without it, it posts a
+// heads-up notification instead.
 // Stops itself at endsAt or when Usage access is turned off. Swiping the app away stops it too:
 // the manifest declares it android:stopWithTask="true" (app.plugin.js), so Android does that for us.
 package expo.modules.appblocker
@@ -31,6 +33,7 @@ class BlockerService : Service() {
     private const val POLL_MS = 1000L
     private const val FALLBACK_AFTER_MS = 1500L // still in the blocked app this long after we tried: notify
     private const val RETRY_MS = 5000L
+    private const val COOLDOWN_MS = 1800L // never bounce twice within this time (no loops)
 
     private const val EXTRA_PACKAGES = "packages"
     private const val EXTRA_ENDS_AT = "endsAt"
@@ -78,6 +81,8 @@ class BlockerService : Service() {
   private var bouncedFor: String? = null // blocked app we last tried to send the user away from
   private var bouncedAt = 0L
   private var alerted = false
+  private var lastTriggerAt = 0L // last bounce + alert (for the cooldown)
+  private var pendingArrival = false // a blocked app came to the front and we haven't reacted yet
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -154,15 +159,20 @@ class BlockerService : Service() {
   }
 
   private fun checkForeground(now: Long) {
-    updateForeground(now)
+    val arrived = updateForeground(now)
     val fg = foreground
     if (fg == null || fg !in blocked) {
+      // Hobodoro, the home screen or any allowed app is in front: the next blocked app counts as new.
       bouncedFor = null
+      pendingArrival = false
       return
     }
-    if (bouncedFor != fg) {
+    if (arrived || bouncedFor != fg) pendingArrival = true
+    if (pendingArrival && now - lastTriggerAt >= COOLDOWN_MS) {
+      pendingArrival = false
       bouncedFor = fg
       bouncedAt = now
+      lastTriggerAt = now
       alerted = false
       if (!bringBack(fg)) {
         alerted = true
@@ -170,6 +180,7 @@ class BlockerService : Service() {
       }
       return
     }
+    if (bouncedFor != fg) return // waiting for the cooldown
     // We already tried and the user is still in the blocked app: Android said no. Notify instead.
     if (!alerted && now - bouncedAt >= FALLBACK_AFTER_MS) {
       alerted = true
@@ -181,22 +192,32 @@ class BlockerService : Service() {
     }
   }
 
-  /** Reads new usage events and remembers the last app that came to the front. */
+  /**
+   * Reads new usage events and remembers the last app that came to the front.
+   * Returns true if a blocked app ARRIVED (came to the front from a different app) since the last
+   * poll. Checked per event, so "Instagram -> Home -> Instagram" inside one second still counts.
+   */
   @Suppress("DEPRECATION")
-  private fun updateForeground(now: Long) {
-    val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
-    val events = usm.queryEvents(lastEventAt - 1000L, now) ?: return
+  private fun updateForeground(now: Long): Boolean {
+    val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return false
+    val events = usm.queryEvents(lastEventAt - 1000L, now) ?: return false
     val e = UsageEvents.Event()
     var newest = lastEventAt
+    var arrived = false
     while (events.hasNextEvent()) {
       events.getNextEvent(e)
       if (e.timeStamp <= lastEventAt) continue
       if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-        foreground = e.packageName
+        val pkg = e.packageName
+        if (pkg != null) {
+          if (pkg != foreground && pkg in blocked) arrived = true
+          foreground = pkg
+        }
       }
       if (e.timeStamp > newest) newest = e.timeStamp
     }
     lastEventAt = newest
+    return arrived
   }
 
   private fun blockedUri(pkg: String): Uri {
@@ -209,12 +230,19 @@ class BlockerService : Service() {
       .setPackage(packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-  /** Tries to bring Hobodoro to the front. Android 10+ may silently ignore this from the background. */
-  private fun bringBack(pkg: String): Boolean = try {
-    startActivity(openIntent(pkg))
-    true
-  } catch (e: Exception) {
-    false
+  /**
+   * Tries to bring Hobodoro to the front. Returns true only when Android will allow it: before
+   * Android 10, or when "Display over other apps" is granted. Otherwise Android 10+ silently
+   * ignores the start, so we return false and the caller posts the notification right away.
+   */
+  private fun bringBack(pkg: String): Boolean {
+    val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || canDrawOverlays(this)
+    return try {
+      startActivity(openIntent(pkg))
+      allowed
+    } catch (e: Exception) {
+      false
+    }
   }
 
   /** Fallback: heads-up notification that opens the blocked screen. */
@@ -243,6 +271,8 @@ class BlockerService : Service() {
       }
       .build()
     try {
+      // Cancel first so a repeat visit pops up (heads-up) again instead of silently updating.
+      notificationManager()?.cancel(ALERT_ID)
       notificationManager()?.notify(ALERT_ID, n)
     } catch (e: Exception) {}
   }

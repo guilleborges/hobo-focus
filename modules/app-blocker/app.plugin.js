@@ -1,11 +1,14 @@
 // Config plugin for the app blocker (Phase 3b, section 5). Runs at prebuild / EAS Build time.
 // Adds to AndroidManifest.xml, each only once (running it twice changes nothing):
 // - permissions: PACKAGE_USAGE_STATS (special access the user grants in phone Settings),
-//   FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE (Android 14+), POST_NOTIFICATIONS
+//   FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE (Android 14+), POST_NOTIFICATIONS,
+//   SYSTEM_ALERT_WINDOW ("Display over other apps": optional, the user grants it in phone Settings;
+//   it is what lets Android 10+ bring Hobodoro to the front from the background. Declared here so
+//   release builds have it too, not only the debug manifest Expo adds for the dev menu.)
 // - <queries> for the launcher, home and Settings intents, so we can list apps and find the
 //   phone's launcher/Settings WITHOUT QUERY_ALL_PACKAGES
 // - the BlockerService, typed "specialUse" with the required subtype property
-// No AccessibilityService, no QUERY_ALL_PACKAGES, no SYSTEM_ALERT_WINDOW.
+// No AccessibilityService, no QUERY_ALL_PACKAGES. We never draw an overlay window ourselves.
 
 const { withAndroidManifest } = require('expo/config-plugins');
 
@@ -19,6 +22,7 @@ const PERMISSIONS = [
   { name: 'android.permission.FOREGROUND_SERVICE' },
   { name: 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' },
   { name: 'android.permission.POST_NOTIFICATIONS' },
+  { name: 'android.permission.SYSTEM_ALERT_WINDOW' },
 ];
 
 const MAIN = 'android.intent.action.MAIN';

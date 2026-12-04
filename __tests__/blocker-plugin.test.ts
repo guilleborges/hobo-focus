@@ -65,11 +65,12 @@ describe('app-blocker config plugin: addBlockerToManifest', () => {
     expect(String(prop.$['android:value']).length).toBeGreaterThan(20);
   });
 
-  it('never adds QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW or an AccessibilityService', () => {
+  // SYSTEM_ALERT_WINDOW is now declared on purpose (optional "Display over other apps" step after the
+  // phone test showed Android 12 refuses background starts without it): see blocker-phone-regressions.
+  it('never adds QUERY_ALL_PACKAGES or an AccessibilityService', () => {
     const m = addBlockerToManifest(sample());
     const p = perms(m);
     expect(p).not.toContain('android.permission.QUERY_ALL_PACKAGES');
-    expect(p).not.toContain('android.permission.SYSTEM_ALERT_WINDOW');
     expect(p).not.toContain('android.permission.BIND_ACCESSIBILITY_SERVICE');
     expect(JSON.stringify(m)).not.toMatch(/AccessibilityService|QUERY_ALL_PACKAGES/);
   });

@@ -21,6 +21,10 @@ export interface BlockerTexts {
 export interface AppBlockerNative {
   hasUsageAccess(): boolean;
   openUsageAccessSettings(): boolean;
+  /** "Display over other apps" (SYSTEM_ALERT_WINDOW) granted. Optional: older builds don't have it. */
+  canDrawOverlays?(): boolean;
+  /** Opens the phone's overlay permission page for Hobodoro. */
+  openOverlaySettings?(): boolean;
   listLaunchableApps(): Promise<LaunchableApp[]>;
   protectedPackages(): string[];
   /** Starts or updates the blocking service. false = Android refused (try again when the app is in front). */

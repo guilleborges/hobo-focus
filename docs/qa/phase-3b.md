@@ -77,6 +77,23 @@ Full build help: `docs/dev-build.md`.
 27. **Do:** Start a focus, open recent apps and swipe Hobodoro away. Then open a blocked app.
     **See:** "The bench is guarded." disappears within a few seconds and the app opens normally.
 
+### Part C, round 2: "Pop up over other apps" (after your Galaxy S10e test got B)
+
+Your first test got (B): Android 12 doesn't let an app jump to the front unless you allow "Display over other apps". These steps test the fix. The native code changed, so you need a **new development build** first.
+
+27a. **Do:** Stop the server (Ctrl+C). Run `git pull`, `npm install` and `npx eas-cli@latest build --profile development --platform android`. Install it over the old app, then run `npm run dev` and connect.
+     **See:** Settings > App blocker has a new row: **"Let Sir Reginald pop up over other apps"** with an **Allow** button.
+27b. **Do:** With **Strict mode OFF**, start a focus, open a blocked app, then switch back to Hobodoro yourself.
+     **See:** The blocked screen shows **"Focus still running: mm:ss"** and the time goes down every second. (The timer never stopped; before, the screen just didn't show it.) Give up the session.
+27c. **Do:** Tap **Allow**. Your phone opens the "Appear on top" page (in Spanish: **"Mostrar sobre otras apps"**). Turn Hobodoro ON and go back. If the button doesn't open it: phone **Settings > Apps > Hobodoro > Appear on top** ("Mostrar sobre otras apps"), turn it on, and come back.
+     **See:** The row now shows a **✓** instead of the button.
+27d. **Do:** Re-test step 20: start a focus, press Home, open a blocked app and wait 3 seconds.
+     **See:** **(A)** Hobodoro jumps to the front with "Not on Sir Reginald's watch." Write down if you still got (B).
+27e. **Do:** Tap **Back to the bench**, then open the SAME blocked app again. Then open the other blocked app.
+     **See:** Every time, Hobodoro comes back to the front (about 1-2 seconds). It never flickers back and forth.
+27f. **Do:** Give up. In phone Settings > Apps > Hobodoro > Appear on top, turn it OFF. Start a focus and open a blocked app twice (go Home in between).
+     **See:** Behavior (B) again: the notification pops up **each time** you open the app, not just the first time. Turn "Appear on top" back ON if you want (A).
+
 ## Part D: App closed, restart, battery (preview build)
 
 28. **Do:** On the blocker branch, run `npx eas-cli@latest build --profile preview --platform android` and install it. Stop `npm run dev`. Pick an app icon (with Pro on), swipe Hobodoro away, and tap **Start focus** on the widget.
@@ -89,6 +106,7 @@ Full build help: `docs/dev-build.md`.
 ## What to send back to Claude
 
 - **Step 20:** did you get (A), Hobodoro jumping to the front, or (B), a notification? This is the most important answer.
+- **Step 27d:** with "Appear on top" allowed, did you get (A) now? And in 27e/27f, did it react **every** time?
 - Step 10: what your home screen did when the icon changed.
 - Your **Android version** (Settings > About phone > Android version) and your **phone model**.
 - Any **build error text** (the red part in expo.dev > Builds; never send passwords).

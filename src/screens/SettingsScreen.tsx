@@ -10,7 +10,7 @@ import { isDevBuild } from '../state/devFlag';
 import { isPro } from '../state/pro';
 import { activeName } from '../state/buddy';
 import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette } from '../state/looks';
-import { blockerAvailable, hasUsageAccess, openUsageAccessSettings } from '../blocker/native';
+import { blockerAvailable, canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageAccessSettings } from '../blocker/native';
 import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
 
@@ -107,11 +107,14 @@ export default function SettingsScreen() {
   // App blocker (Free, Phase 3b). Usage access is re-checked when the user comes back from phone Settings.
   const blocker = state.settings.blocker;
   const [usageAccess, setUsageAccess] = useState(() => hasUsageAccess());
+  // Optional "Display over other apps": lets Android 10+ bring Hobodoro to the front (not just a notification).
+  const [overlayOk, setOverlayOk] = useState(() => canDrawOverlays());
   useEffect(() => {
     if (!blockerAvailable()) return;
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
         setUsageAccess(hasUsageAccess());
+        setOverlayOk(canDrawOverlays());
         hasPermission().then(setNotifAllowed); // may have been turned on/off in phone settings
       }
     });
@@ -398,6 +401,29 @@ export default function SettingsScreen() {
                 <Text style={styles.warn}>Usage access is off, so nothing gets blocked. Tap to turn it on for Hobodoro.</Text>
               </Pressable>
             )}
+            {blocker.enabled && blocker.disclosureAccepted && (
+              <View style={[styles.row, focusing && !overlayOk && styles.off]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>{`Let ${activeName(state)} pop up over other apps`}</Text>
+                  <Text style={styles.muted}>Recommended. Then blocked apps get closed for you, not just a notification.</Text>
+                </View>
+                {overlayOk ? (
+                  <Text style={styles.chev} accessibilityLabel="Allowed">
+                    ✓
+                  </Text>
+                ) : (
+                  <Pressable
+                    disabled={focusing}
+                    onPress={() => openOverlaySettings()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Allow display over other apps"
+                    style={styles.miniBtn}
+                  >
+                    <Text style={styles.miniBtnText}>Allow</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
             {blocker.enabled && blocker.disclosureAccepted && !notifAllowed && (
               <Pressable onPress={fixBlockerNotifs} accessibilityRole="button" accessibilityLabel="Turn on notifications">
                 <Text style={styles.warn}>{`Without notifications, ${activeName(state)} can't tap you on the shoulder. Tap to turn them on for Hobodoro.`}</Text>
@@ -481,6 +507,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: '800', color: C.ink, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, minHeight: 48 },
   chev: { fontSize: 26, color: C.inkSoft, paddingHorizontal: 6 },
+  miniBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent, marginLeft: 8 },
+  miniBtnText: { color: C.onAccent, fontWeight: '800' },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   thumb: { width: 28, height: 21, borderRadius: 4 },
   pro: { backgroundColor: C.cap, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
