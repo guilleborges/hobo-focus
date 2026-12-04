@@ -11,6 +11,7 @@ import { findAnyDecor } from '../state/decor';
 import { useStore } from '../state/store';
 import { Palette, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
+import { GiftArt } from '../art/items/ItemArt';
 
 interface Props {
   box: MysteryBox;
@@ -42,21 +43,16 @@ export default function MysteryModal({ box, result, onClose }: Props) {
 
   const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] });
 
-  let emoji = '❔';
-  let decorId: string | null = null; // decor prizes show their drawing; gifts stay emoji, refunds show the cap
   let title = '';
   let line = '';
   let color: string = C.ink;
   if (result.kind === 'gift') {
     const g = findGift(result.giftId);
-    emoji = g?.emoji ?? '❔';
     title = g?.name ?? 'Something';
     color = g ? RARITY_COLORS[g.rarity] : C.ink;
     line = `${g ? g.rarity.toUpperCase() + ' · ' : ''}Sent to the Stash.`;
   } else if (result.kind === 'decor') {
     const d = findAnyDecor(result.decorId);
-    emoji = d?.emoji ?? '❔';
-    decorId = result.decorId;
     title = d?.name ?? 'Some decor';
     line = 'New decor! Already on display at the Spot.';
   } else {
@@ -78,16 +74,18 @@ export default function MysteryModal({ box, result, onClose }: Props) {
             </Animated.View>
           ) : (
             <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
-              {decorId ? (
+              {result.kind === 'decor' ? (
                 <View style={styles.artBox}>
-                  <DecorArt id={decorId} size={ART_SIZE} />
+                  <DecorArt id={result.decorId} size={ART_SIZE} />
                 </View>
               ) : result.kind === 'refund' ? (
                 <View style={styles.artBox}>
                   <CapIcon size={Math.round(ART_SIZE * 0.7)} style={{ transform: [] }} />
                 </View>
               ) : (
-                <Text style={styles.big}>{emoji}</Text>
+                <View style={styles.artBox}>
+                  <GiftArt id={result.giftId} size={ART_SIZE} />
+                </View>
               )}
               <Text style={[styles.title, { color }]}>{title}</Text>
               <Text style={styles.line}>{line}</Text>
@@ -107,7 +105,6 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   header: { fontSize: 20, fontWeight: '800', color: C.ink },
   artBox: { marginVertical: 10, alignItems: 'center', justifyContent: 'center' },
-  big: { fontSize: 84, marginVertical: 14, textAlign: 'center' },
   title: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   line: { color: C.inkSoft, textAlign: 'center', marginTop: 6 },
   btn: { marginTop: 20, width: '100%', backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },

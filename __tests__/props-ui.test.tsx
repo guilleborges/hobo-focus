@@ -2,7 +2,7 @@
 // Fake timers everywhere and explicit unmounts, so animations and timers never leak into other files.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import React from 'react';
 import { Alert, AppState } from 'react-native';
 import HoboScene from '../src/components/HoboScene';
@@ -106,7 +106,8 @@ describe('Spot Props section', () => {
     await fireEvent.press(screen.getByLabelText(`${LOCKED[0].name}, Pro`));
     expect(screen.getByText("Sir Reginald's Private Club")).toBeTruthy();
     expect(screen.getByText(/doorman, Kevin, is a very strict pigeon/)).toBeTruthy();
-    expect(screen.getByText(`${LOCKED[0].emoji} ${LOCKED[0].name}`)).toBeTruthy();
+    // drawn prop + name (no emoji) in the sheet
+    expect(within(screen.getByTestId('club-prop')).getByText(LOCKED[0].name)).toBeTruthy();
     await fireEvent.press(screen.getByText('Maybe later'));
     expect(screen.queryByText(/doorman, Kevin, is a very strict pigeon/)).toBeNull();
     view.unmount();

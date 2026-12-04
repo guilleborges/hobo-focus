@@ -15,6 +15,7 @@ import { useStore } from '../state/store';
 import { globalPopups } from '../state/popups';
 import { useReward, useTimer } from '../state/timer';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { UiIcon } from '../art/ui/Icons';
 
 const PRESETS = [15, 25, 45, 60];
 
@@ -138,9 +139,10 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
         <>
           <View style={styles.row}>
             {(['countdown', 'countup'] as const).map((m) => (
-              <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => setMode(m)}>
+              <Pressable key={m} style={[styles.chip, styles.chipRow, state.settings.timerMode === m && styles.chipOn]} onPress={() => setMode(m)}>
+                <UiIcon name={m === 'countdown' ? 'timer' : 'stopwatch'} size={20} onColor={state.settings.timerMode === m} />
                 <Text style={[styles.chipText, state.settings.timerMode === m && { color: C.onAccent }]}>
-                  {m === 'countdown' ? '⏳ Timer' : '⏱️ Stopwatch'}
+                  {m === 'countdown' ? 'Timer' : 'Stopwatch'}
                 </Text>
               </Pressable>
             ))}
@@ -174,7 +176,8 @@ export default function FocusScreen({ isFocused = true }: { isFocused?: boolean 
 
           {/* Quests and the monthly goal (hidden while focusing, so you can't wander off) */}
           <Pressable style={styles.questChip} onPress={tap(() => router.push('/quests'))} accessibilityLabel="The Business Plan">
-            <Text style={styles.questText}>📜 The Business Plan</Text>
+            <UiIcon name="plan" size={22} />
+            <Text style={styles.questText}>The Business Plan</Text>
             {toClaim > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{toClaim} to claim</Text>
@@ -246,6 +249,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontWeight: '700', color: C.ink },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   small: { width: 40, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   smallText: { fontWeight: '700', color: C.inkSoft },
   big: { backgroundColor: C.accent, paddingVertical: 16, paddingHorizontal: 48, borderRadius: 30, ...shadow },

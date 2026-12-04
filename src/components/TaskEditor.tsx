@@ -6,6 +6,7 @@ import { playSfx } from '../sound/sfx';
 import { useStore } from '../state/store';
 import { Repeat, SubTask, TASK_TITLE_MAX, Task, addDays, dayKey, dueLabel, newId } from '../tasks/logic';
 import { Palette, useTheme, useThemedStyles } from '../theme';
+import { UiIcon } from '../art/ui/Icons';
 import DayPicker from './DayPicker';
 
 interface Props {
@@ -125,12 +126,18 @@ export default function TaskEditor({ visible, task, defaultTagId = null, onClose
             <Text style={styles.label}>Subtasks</Text>
             {subtasks.map((st) => (
               <View key={st.id} style={styles.subRow}>
-                <Pressable hitSlop={8} onPress={() => setSubtasks((s) => s.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)))}>
-                  <Text style={styles.box}>{st.done ? '☑' : '☐'}</Text>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => setSubtasks((s) => s.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)))}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: st.done }}
+                  accessibilityLabel={`Subtask done: ${st.title}`}
+                >
+                  <UiIcon name={st.done ? 'boxOn' : 'boxOff'} size={24} />
                 </Pressable>
                 <Text style={[styles.subText, st.done && styles.struck]}>{st.title}</Text>
                 <Pressable hitSlop={10} onPress={() => setSubtasks((s) => s.filter((x) => x.id !== st.id))} accessibilityLabel="Remove subtask">
-                  <Text style={styles.remove}>✕</Text>
+                  <UiIcon name="close" size={20} style={styles.remove} />
                 </Pressable>
               </View>
             ))}
@@ -192,10 +199,9 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   chipText: { fontWeight: '700', color: C.ink, fontSize: 13 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  box: { fontSize: 22, color: C.ink },
   subText: { flex: 1, color: C.ink, fontSize: 15 },
   struck: { textDecorationLine: 'line-through', color: C.inkSoft },
-  remove: { color: C.inkSoft, fontSize: 16, paddingHorizontal: 4 },
+  remove: { marginHorizontal: 4 },
   addSub: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, backgroundColor: C.line },
   addSubText: { fontWeight: '800', color: C.ink },
   footer: { flexDirection: 'row', gap: 10, marginTop: 10 },

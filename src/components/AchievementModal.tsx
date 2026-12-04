@@ -8,6 +8,7 @@ import { ACHIEVEMENTS, Achievement } from '../data/achievements';
 import { useStore } from '../state/store';
 import { Palette, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
+import { AchievementArt } from '../art/items/ItemArt';
 
 export default function AchievementModal() {
   const styles = useThemedStyles(makeStyles);
@@ -27,16 +28,19 @@ export default function AchievementModal() {
           <Text style={styles.kicker}>New Honorary Title{one ? '' : 's'}!</Text>
           {one ? (
             <>
-              <Text style={styles.emoji}>{one.emoji}</Text>
+              <View style={styles.art}>
+                <AchievementArt id={one.id} unlocked size={120} label={null} />
+              </View>
               <Text style={styles.title}>{one.title}</Text>
               <Text style={styles.desc}>{one.description}</Text>
             </>
           ) : (
             <View style={styles.list}>
               {list.map((a) => (
-                <Text key={a.id} style={styles.row}>
-                  {a.emoji} {a.title}
-                </Text>
+                <View key={a.id} style={styles.rowWrap}>
+                  <AchievementArt id={a.id} unlocked size={36} label={null} />
+                  <Text style={styles.row}>{a.title}</Text>
+                </View>
               ))}
             </View>
           )}
@@ -54,11 +58,12 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(30,22,15,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', backgroundColor: C.card, borderRadius: 24, padding: 22, alignItems: 'center' },
   kicker: { fontSize: 13, fontWeight: '800', color: C.accentDark, letterSpacing: 1, textTransform: 'uppercase' },
-  emoji: { fontSize: 72, marginTop: 10 },
+  art: { marginTop: 8, marginBottom: 2 },
   title: { fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center' },
   desc: { color: C.inkSoft, textAlign: 'center', marginTop: 4 },
   list: { marginTop: 12, alignSelf: 'stretch', gap: 6 },
-  row: { fontSize: 16, fontWeight: '700', color: C.ink },
+  rowWrap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flex: 1, fontSize: 16, fontWeight: '700', color: C.ink },
   caps: { marginTop: 14, fontWeight: '800', color: C.cap, fontSize: 16 },
   btn: { marginTop: 18, width: '100%', backgroundColor: C.accent, padding: 14, borderRadius: 16, alignItems: 'center' },
   btnText: { color: C.onAccent, fontWeight: '800', fontSize: 16 },

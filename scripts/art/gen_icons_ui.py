@@ -1,4 +1,5 @@
-"""Generate Hobodoro's small UI icons: the 5 tab icons, the bottle-cap coin and the Pro monocle.
+"""Generate Hobodoro's small UI icons: the 5 tab icons, the bottle-cap coin, the Pro monocle
+and the in-app UI icons (<UiIcon>: timer, settings, buddies, streak, tasks actions, ...).
 
 Same approved style as the rest of the art (common.py: warm ink outline, flat fill,
 one shade tone, no gradients), simplified so the silhouettes read at 14-28 dp.
@@ -217,6 +218,384 @@ def pro():
     return o
 
 
+# ---------------------------------------------------------------- small UI icons (48 x 48 = a 24 grid at 2x)
+# Drawn for 14-24 dp: thicker outline than the tab icons, few details, one idea each.
+
+SI = 3.6     # outline
+SID = 2.4    # details
+SILVER = '#B9B4AA'; SILVER_S = '#9C968C'
+PAPER = '#EFD9A7'; PAPER_S = '#D9BF86'
+TWINE = '#D9C08A'
+HATK = '#4A3F37'; HATK_S = '#3A312A'
+SKY = '#BFD8E2'
+FLAME = '#F2A33A'; FLAME_IN = '#FFD66B'
+PINK = '#E39A7A'
+
+# Tintable parts: these exact colors get swapped at runtime by <UiIcon color=...> (never reuse them elsewhere).
+TINT_TAG = '#E8C98B'; TINT_TAG_S = '#D0AE6E'
+TINT_CHECK = '#6B8F5F'
+TINT_CREAM = '#FFF8ED'; TINT_CREAM_S = '#E7D9C1'
+
+
+def s_(d, fill, shade_d=None, shade=None, sw=SI):
+    return shape(d, fill, shade_d, shade, sw=sw)
+
+
+def tline(d, w, color):
+    """A colored stroke with an ink outline around it (twine, arrows, ticks)."""
+    return ln(d, w + 2 * 2.6) + ln(d, w, color)
+
+
+def g(body, tr):
+    return f'<g transform="{tr}">{body}</g>'
+
+
+def ellipse(cx, cy, rx, ry):
+    return (f'M{f(cx - rx)},{f(cy)} A{f(rx)},{f(ry)} 0 1 0 {f(cx + rx)},{f(cy)} '
+            f'A{f(rx)},{f(ry)} 0 1 0 {f(cx - rx)},{f(cy)} Z')
+
+
+def cog(cx, cy, ro, ri, n):
+    pts = []
+    st = 2 * math.pi / n
+    for i in range(n):
+        a = i * st - math.pi / 2
+        for da, r in ((-0.5, ri), (-0.22, ro), (0.22, ro), (0.5, ri)):
+            pts.append((cx + r * math.cos(a + da * st), cy + r * math.sin(a + da * st)))
+    return poly(pts)
+
+
+def i_timer():
+    """Hourglass with brass-and-wood ends."""
+    o = ''
+    o += ln('M13.5,9 V39', 5.6) + ln('M13.5,9 V39', 2.2, C['wood'])
+    o += ln('M34.5,9 V39', 5.6) + ln('M34.5,9 V39', 2.2, C['wood'])
+    glass = 'M16,10 C16,19 22,20.5 22,24 C22,27.5 16,29 16,38 H32 C32,29 26,27.5 26,24 C26,20.5 32,19 32,10 Z'
+    o += f'<path d="{glass}" fill="{GLASS}"/>'
+    o += f'<path d="M18.4,14.5 H29.6 C29,18.6 25.6,20 24,22.4 C22.4,20 19,18.6 18.4,14.5 Z" fill="{C["gold"]}"/>'
+    o += f'<path d="M17.4,37.6 Q24,27.5 30.6,37.6 Z" fill="{C["gold"]}"/>'
+    o += ln('M24,22.5 V31', 1.4, C['gold_s'])
+    o += ln(glass, SI)
+    o += s_(rect(9, 4.5, 39, 10.5, 2.4), C['back'], rect(8, 8.4, 40, 12), C['back_s'])
+    o += s_(rect(9, 37.5, 39, 43.5, 2.4), C['back'], rect(8, 41.4, 40, 45), C['back_s'])
+    return o
+
+
+def i_stopwatch():
+    """Sir Reginald's pocket watch (it has never been wound on time)."""
+    o = ''
+    o += s_(rect(20.5, 7.5, 27.5, 13.5, 1.4), C['gold'], sw=3.0)
+    o += s_(rect(18.5, 3, 29.5, 8.5, 2.6), C['gold'], rect(18, 6.4, 30, 10), C['gold_s'], sw=3.0)
+    o += g(s_(rect(-3, -2.6, 3, 2.6, 1.2), C['gold'], sw=2.8), 'translate(36.5,14.5) rotate(45)')
+    o += s_(circle(24, 29, 15.5), C['gold'], circle(27.5, 32.5, 15.5), C['gold_s'])
+    o += s_(circle(24, 29, 11), C['cup'], sw=2.6)
+    o += ln('M24,20 V21.8 M33,29 H31.2 M24,38 V36.2 M15,29 H16.8', 2.0)
+    o += ln('M24,29 V22.6', 2.6) + ln('M24,29 L29,31.8', 2.2)
+    o += f'<circle cx="24" cy="29" r="1.6" fill="{INK}"/>'
+    return o
+
+
+def i_settings():
+    """Two gears out of the pocket watch."""
+    o = ''
+    o += s_(cog(36, 13, 9.6, 7.0, 7), C['feather'], circle(38.5, 15.5, 10), C['feather_s'], sw=3.0)
+    o += s_(circle(36, 13, 2.6), C['cup'], sw=2.4)
+    o += s_(cog(20, 28, 16.5, 12.4, 9), C['gold'], circle(23.5, 31.5, 16.5), C['gold_s'])
+    o += s_(circle(20, 28, 5.2), C['cup'], sw=2.8)
+    return o
+
+
+def _tophat(band=RED):
+    o = s_(rect(-7.5, -16, 7.5, 2, 2), HATK, rect(2.5, -17, 9, 3), HATK_S)
+    o += s_(rect(-7.5, -4.8, 7.5, 0.4), band, sw=2.4)
+    o += s_(rect(-12.5, 0, 12.5, 5, 2.4), HATK, rect(-13, 3.2, 13, 6), HATK_S)
+    return o
+
+
+def i_buddies():
+    """Two hats tipping to each other: a top hat and a bobble beanie."""
+    o = g(_tophat(), 'translate(15,29) rotate(-16)')
+    beanie = s_('M-9.5,2 C-9.5,-16 9.5,-16 9.5,2 Z', C['hat'], 'M2.5,-16 H12 V4 H2.5 Z', C['hat_s'])
+    beanie += s_(rect(-10.5, -0.5, 10.5, 5.5, 2.6), C['pom'], rect(-12, 3.8, 12, 7), C['pom_s'], sw=3.0)
+    beanie += s_(circle(0, -15, 4.4), C['pom'], circle(2, -13, 4.4), C['pom_s'], sw=2.6)
+    o += g(beanie, 'translate(34,33) rotate(12)')
+    o += ln('M5,9.5 Q8.5,5.6 13,6.6', 2.0) + ln('M43,13 Q40,8.8 35.4,9.4', 2.0)
+    o += ln('M7,43 H41', 2.0)
+    return o
+
+
+def i_streak():
+    """A candle in a teacup: still burning, day after day."""
+    o = ''
+    o += s_(rect(17.5, 13, 26.5, 30, 1.6), C['pom'], rect(23.5, 12, 28, 31), C['pom_s'], sw=3.0)
+    o += ln('M22,13 V9.6', 2.2)
+    o += s_(cr([(22, 1.6), (25.6, 7.2), (22, 11), (18.4, 7.2)], t=0.9), FLAME, sw=2.4)
+    o += f'<path d="M22,5.6 Q23.6,7.8 22,9.4 Q20.4,7.8 22,5.6 Z" fill="{FLAME_IN}"/>'
+    o += tline('M35,25.5 C42.5,25.5 42.5,34.5 34,34.5', 2.4, C['cup'])
+    o += s_(rect(4, 39, 44, 44, 2.4), C['cup'], rect(4, 42.2, 44, 45), C['cup_s'], sw=3.0)
+    o += s_('M8,24 H36 V28.5 Q36,40.5 22,40.5 Q8,40.5 8,28.5 Z', C['cup'], 'M8,34 H36 V41 H8 Z', C['cup_s'])
+    o += ln('M10.5,28.2 H33.5', 2.0, TEAL)
+    return o
+
+
+def i_plan():
+    """The Business Plan: a rolled scroll with a red wax seal."""
+    o = ''
+    o += s_(rect(9, 9, 39, 37), PAPER, rect(32, 8, 40, 38), PAPER_S)
+    o += s_(rect(5.5, 5, 42.5, 12.5, 3.6), PAPER, rect(5, 9.6, 43, 13), PAPER_S, sw=3.2)
+    o += s_(rect(5.5, 33, 42.5, 40.5, 3.6), PAPER, rect(5, 37.6, 43, 41), PAPER_S, sw=3.2)
+    o += ln('M14,18 H33 M14,22.6 H30 M14,27.2 H24', 2.0, LEATHER)
+    o += s_(poly([(30, 38), (27.5, 46), (31.4, 44), (33.4, 46.5), (34, 39)]), RED_S, sw=2.4)
+    seal = []
+    for i in range(16):
+        a = math.pi * 2 * i / 16
+        r = 7.4 if i % 2 == 0 else 6.4
+        seal.append((35 + r * math.cos(a), 33 + r * math.sin(a)))
+    o += s_(cr(seal, t=0.7), RED, circle(37, 35.4, 7.4), RED_S, sw=2.8)
+    o += ln(circle(35, 33, 3.4), 1.6, '#E9877A')
+    return o
+
+
+def i_titles():
+    """Honorary Titles: a bottle-cap rosette with two ribbon tails."""
+    o = s_(poly([(15, 24), (9, 43.5), (15.2, 40.5), (18.6, 46), (24, 27)]), TEAL, sw=3.0)
+    o += s_(poly([(33, 24), (39, 43.5), (32.8, 40.5), (29.4, 46), (24, 27)]), RED, sw=3.0)
+    o += g(cap(), 'translate(4,-0.5) scale(1.25)')
+    return o
+
+
+def i_letter():
+    """A cardboard envelope tied with twine."""
+    o = s_(rect(4, 11, 44, 38, 3), CARD, rect(3, 32.6, 45, 40), CARD_S)
+    o += ln('M5.5,13 L24,27.5 L42.5,13', 2.6)
+    o += ln('M6,36.4 L18.4,24.4 M42,36.4 L29.6,24.4', 1.6, CARD_S)
+    o += s_(rect(33.5, 15, 40.5, 21.5, 0.8), RED, sw=2.2)
+    o += tline('M15,11 V38', 2.2, TWINE)
+    o += tline('M15,27 C9,21 7,29 15,27 C21,21 23,29 15,27', 1.8, TWINE)
+    return o
+
+
+def i_mailbox():
+    """Tin-can mailbox on a stick, flag down: nothing today."""
+    o = s_(rect(21.5, 27, 26.5, 45, 1.2), C['wood'], rect(24.5, 26, 27, 46), C['wood_s'], sw=3.0)
+    o += s_(rect(5, 10, 37, 30, 3), SILVER, rect(4, 24.4, 38, 31), SILVER_S)
+    o += ln('M12,11 V29 M19,11 V29 M26,11 V29', 1.6, SILVER_S)
+    o += s_(ellipse(37.5, 20, 5.4, 10), '#4A3F37', sw=3.0)
+    o += ln('M35.4,13.4 L39.6,17.6 M39.6,13.4 L35.4,17.6 M37.5,12.4 V18.6', 0.9, C['cream'])
+    o += ln('M9,28 V39', 2.4)
+    o += s_(rect(9, 33, 16.5, 39.5, 1), RED, sw=2.4)
+    return o
+
+
+def i_crown():
+    """A paper crown: the best day of the period."""
+    pts = [(5, 38), (5, 15), (14.5, 25.5), (24, 9), (33.5, 25.5), (43, 15), (43, 38)]
+    o = s_(poly(pts), C['gold'], rect(4, 30, 44, 40), C['gold_s'])
+    o += ln('M5.5,30 H42.5', 2.0)
+    o += s_(circle(5, 13.6, 3), RED, sw=2.4) + s_(circle(24, 7.4, 3), TEAL, sw=2.4) + s_(circle(43, 13.6, 3), RED, sw=2.4)
+    return o
+
+
+def i_tag():
+    """A luggage tag on a bit of twine (tints to the tag color)."""
+    body = 'M-15,-8.5 H8 L16,0 L8,8.5 H-15 Q-17.5,8.5 -17.5,6 V-6 Q-17.5,-8.5 -15,-8.5 Z'
+    o = s_(body, TINT_TAG, 'M-18,3.6 H18 V10 H-18 Z', TINT_TAG_S)
+    o += s_(circle(8.6, 0, 2.4), C['cup'], sw=2.0)
+    o += ln('M-12.5,-2 H1.5 M-12.5,3 H-3', 1.8)
+    o = g(o, 'translate(21,28) rotate(-38)')
+    o += tline('M26.5,18 C30,10 36,6 43,7', 2.0, TWINE)
+    return o
+
+
+def _arc_arrow(cx, cy, r, a0, a1, col):
+    rad = math.radians
+    p0 = (cx + r * math.cos(rad(a0)), cy + r * math.sin(rad(a0)))
+    p1 = (cx + r * math.cos(rad(a1)), cy + r * math.sin(rad(a1)))
+    d = f'M{f(p0[0])},{f(p0[1])} A{f(r)},{f(r)} 0 0 1 {f(p1[0])},{f(p1[1])}'
+    o = ln(d, 4.0 + 5.2) + ln(d, 4.0, col)
+    t = (-math.sin(rad(a1)), math.cos(rad(a1)))
+    n = (math.cos(rad(a1)), math.sin(rad(a1)))
+    tip = (p1[0] + t[0] * 7, p1[1] + t[1] * 7)
+    b1 = (p1[0] + n[0] * 6.2 - t[0] * 1, p1[1] + n[1] * 6.2 - t[1] * 1)
+    b2 = (p1[0] - n[0] * 6.2 - t[0] * 1, p1[1] - n[1] * 6.2 - t[1] * 1)
+    return o + s_(poly([tip, b1, b2]), col, sw=2.6)
+
+
+def i_repeat():
+    """Round and round: two arrows chasing each other."""
+    return _arc_arrow(24, 24, 14.5, 195, 318, TEAL) + _arc_arrow(24, 24, 14.5, 15, 138, TEAL)
+
+
+def i_subtasks():
+    """A torn note with a tick and an empty box."""
+    pts = [(9, 6), (39, 6), (39, 39), (35, 42.5), (31, 39.5), (27, 42.5), (23, 39.5), (19, 42.5), (15, 39.5), (9, 42)]
+    o = s_(poly(pts), C['cup'], rect(32, 4, 41, 44), C['cup_s'], sw=3.2)
+    o += tline('M13,17 L16.5,20.5 L22,13', 2.4, GREEN)
+    o += ln('M25,17.5 H34', 2.2)
+    o += ln(rect(13, 25.5, 20, 32.5, 1), 2.2)
+    o += ln('M25,29 H32', 2.2)
+    return o
+
+
+def _box():
+    return s_(cr([(9, 8.5), (24, 7.6), (39.5, 8.8), (40, 24), (39.2, 39.6), (24, 40.2), (8.4, 39.4), (8.2, 24)], t=0.25),
+              C['cup'], rect(32, 6, 42, 42), C['cup_s'])
+
+
+def i_box_off():
+    return _box()
+
+
+def i_box_on():
+    return _box() + tline('M14,24.5 L21.5,32.5 L38.5,9', 4.2, GREEN)
+
+
+def i_check():
+    """A confident tick (tints)."""
+    return ln('M8.5,25.5 L19,36 L40,11', 5.2 + 5.6) + ln('M8.5,25.5 L19,36 L40,11', 5.2, TINT_CHECK)
+
+
+def i_close():
+    """Two crossed twigs."""
+    o = tline('M12,12 L36,36', 3.6, C['wood']) + tline('M36,12 L12,36', 3.6, C['wood'])
+    o += tline('M30.5,17.5 L35,15', 2.0, C['wood'])
+    o += s_(cr([(35, 15), (40, 10.5), (42.5, 8.5), (40.5, 14)], t=0.6), MOSS, sw=2.2)
+    return o
+
+
+def i_delete():
+    """A top hat, politely dismissed (tumbling off the page)."""
+    o = g(_tophat(), 'translate(28,27) rotate(28)')
+    o += ln('M4,22 H13 M6,29.5 H15.5 M9,37 H17', 2.4)
+    return o
+
+
+def i_postpone():
+    """A hammock between two posts: a job for Tomorrow-Me."""
+    o = s_(rect(4, 15, 9, 44, 1.2), C['wood'], rect(7, 14, 10, 45), C['wood_s'], sw=3.0)
+    o += s_(rect(39, 15, 44, 44, 1.2), C['wood'], rect(42, 14, 45, 45), C['wood_s'], sw=3.0)
+    o += ln('M8,19 L12,22 M40,19 L36,22', 1.8)
+    ham = 'M11,21.5 Q24,44 37,21.5 Q24,31 11,21.5 Z'
+    o += s_(ham, TEAL, 'M10,29 H38 V40 H10 Z', TEAL_S, sw=3.0)
+    o += ln('M17,28.3 Q24,33 31,28.3', 1.6, C['cream'])
+    o += ln('M19,5.5 H24.5 L19,11 H24.5', 2.2) + ln('M28,2.5 H31.5 L28,6 H31.5', 1.8)
+    return o
+
+
+def i_edit():
+    """A well-chewed pencil stub."""
+    o = s_(rect(-13, -5, 9, 5, 1), C['gold'], rect(-14, 1.6, 10, 6), C['gold_s'], sw=3.2)
+    o += s_(poly([(9, -5), (19, 0), (9, 5)]), '#E9C9A0', sw=3.0)
+    o += f'<path d="M15.2,-1.9 L19,0 L15.2,1.9 Z" fill="{INK}"/>'
+    o += s_(rect(-15.5, -5, -11, 5), SILVER, sw=2.6)
+    o += s_(rect(-21, -5, -15.5, 5, 2), PINK, sw=3.0)
+    o += ln('M-8,-1.6 H4', 1.4, C['gold_s'])
+    return g(o, 'translate(23,25) rotate(-45)')
+
+
+def i_focus():
+    """Go: a big cream play arrow with speed lines (tints)."""
+    tri = cr([(16, 8), (40.5, 24), (16, 40)], t=0.18)
+    o = s_(tri, TINT_CREAM, 'M8,31 L44,24 V44 H8 Z', TINT_CREAM_S)
+    o += ln('M3.5,17 H9.5 M2,24 H9 M3.5,31 H9.5', 2.4)
+    return o
+
+
+def i_add():
+    """A plus (tints)."""
+    a, b = 19, 29
+    pts = [(a, 6), (b, 6), (b, a), (42, a), (42, b), (b, b), (b, 42), (a, 42), (a, b), (6, b), (6, a), (a, a)]
+    return s_(poly(pts), TINT_CREAM, 'M6,33 H42 V44 H6 Z', TINT_CREAM_S)
+
+
+def i_season():
+    """A gift wrapped in yesterday's newspaper, red bow on top."""
+    news = '#E9E2D2'; news_s = '#D2CABA'
+    o = s_(rect(7, 19, 41, 43.5, 1.6), news, rect(30, 18, 42, 45), news_s)
+    o += ln('M10.5,24 H18 M10.5,27.2 H16 M29,35 H37 M29,38.2 H35', 1.5, '#8E8678')
+    o += s_(rect(4.5, 13, 43.5, 20.5, 1.8), news, rect(4, 18, 44, 22), news_s, sw=3.2)
+    o += tline('M24,13 V43.5', 2.8, RED) + tline('M7,31 H41', 2.8, RED)
+    o += s_('M24,12.5 C19,2.5 9.5,5 13.5,11.5 C15.5,14.5 20.5,13.6 24,12.5 Z', RED, sw=2.8)
+    o += s_('M24,12.5 C29,2.5 38.5,5 34.5,11.5 C32.5,14.5 27.5,13.6 24,12.5 Z', RED, sw=2.8)
+    o += s_(circle(24, 12.5, 2.8), RED_S, sw=2.4)
+    return o
+
+
+def i_palette():
+    """A painter's palette (a former pizza-box lid)."""
+    pts = [(24, 6), (37, 8.5), (44, 19), (41, 31), (33, 36), (27, 34), (24, 40), (15, 42), (6, 35), (4, 23), (10, 11)]
+    o = s_(cr(pts, t=0.8), BOARD, 'M30,0 H48 V48 H20 Z', BOARD_S)
+    o += s_(ellipse(19, 32.5, 4, 3.4), C['cup'], sw=2.6)
+    for (x, y, col) in ((15, 14.5, RED), (25.5, 12.5, C['gold']), (35, 18, TEAL), (11.5, 24, MOSS)):
+        o += s_(circle(x, y, 3.6), col, sw=2.4)
+    return o
+
+
+def i_shield():
+    """App blocker: Sir Reginald's trash-can-lid shield."""
+    o = s_(circle(24, 25, 19), SILVER, circle(29, 30, 19), SILVER_S)
+    o += ln(circle(24, 25, 12.5), 1.8, SILVER_S)
+    o += s_(rect(17, 21, 31, 29, 3.4), C['iron'], rect(16, 25.6, 32, 30), INK, sw=3.0)
+    o += ln('M10.5,15.5 Q13,11.5 17,9.6', 2.2, '#E4E0D8')
+    return o
+
+
+def i_portrait():
+    """A gilt-framed portrait: hat on a hill (wallpapers)."""
+    o = s_(rect(5, 5, 43, 43, 2), C['gold'], rect(5, 36, 44, 44), C['gold_s'])
+    o += s_(rect(11.5, 11.5, 36.5, 36.5), SKY, sw=2.6)
+    o += s_('M11.5,36.5 Q24,22 36.5,36.5 Z', MOSS, sw=2.4)
+    o += s_(rect(20, 18.5, 28, 26, 0.8), HATK, sw=2.2) + s_(rect(17, 25, 31, 28, 1), HATK, sw=2.2)
+    return o
+
+
+def i_lock():
+    """A small brass padlock (locked while on duty)."""
+    o = tline('M15.5,23 V16 C15.5,6 32.5,6 32.5,16 V23', 3.4, C['iron'])
+    o += s_(rect(9, 21, 39, 43, 4), C['gold'], rect(9, 36, 40, 44), C['gold_s'])
+    o += s_('M24,26.5 A3.4,3.4 0 1 1 24,33.3 A3.4,3.4 0 1 1 24,26.5 Z', INK, sw=0.1)
+    o += ln('M24,31 V37', 2.6)
+    return o
+
+
+def i_jar():
+    """The savings jar (empty Stash): a pickle jar labelled SAVINGS, one lonely bottle cap inside."""
+    import gen_scene
+    from gen_scene import T  # hand-lettered stroke text (paths, no fonts)
+    gen_scene._GLYPHS.setdefault('A', (4.0, [[(0, 6), (2, 0), (4, 6)], [(0.8, 4), (3.2, 4)]]))
+    gen_scene._GLYPHS.setdefault('V', (4.0, [[(0, 0), (2, 6), (4, 0)]]))
+    body = 'M11,15 Q8.5,18 8.5,23 V40 Q8.5,45 13.5,45 H34.5 Q39.5,45 39.5,40 V23 Q39.5,18 37,15 Z'
+    o = s_(body, GLASS, 'M33,14 H41 V46 H33 Z', GLASS_S)
+    # the one bottle cap, at the bottom
+    pts = []
+    for i in range(24):
+        a = math.pi * 2 * i / 24
+        r = 4.2 if i % 2 == 0 else 3.5
+        pts.append((24 + r * math.cos(a), 39.6 + r * math.sin(a)))
+    o += s_(cr(pts, t=0.8), C['gold'], circle(25.4, 41, 4.2), C['gold_s'], sw=1.4)
+    # label
+    o += s_(rect(9.6, 22, 38.4, 33.5, 1), C['cream'], rect(9, 31.4, 39, 34), C['cup_s'], sw=2.0)
+    o += T(24, 31.2, 'SAVINGS', 10, INK, weight='900', fit=25)
+    # shine + lid
+    o += ln('M12.6,36.5 V40', 1.6, '#FFFFFF') + ln('M12.6,19.5 V20.5', 1.6, '#FFFFFF')
+    o += s_(rect(9.5, 5, 38.5, 15, 2.2), RED, rect(9, 11.4, 39, 16), RED_S)
+    o += ln('M14,7.6 V12.6 M19,7.6 V12.6 M24,7.6 V12.6 M29,7.6 V12.6 M34,7.6 V12.6', 1.2, RED_S)
+    return o
+
+
+UI_ICONS = [
+    ('timer', i_timer, None), ('stopwatch', i_stopwatch, None), ('settings', i_settings, None),
+    ('buddies', i_buddies, None), ('streak', i_streak, None), ('plan', i_plan, None),
+    ('titles', i_titles, None), ('letter', i_letter, None), ('mailbox', i_mailbox, None),
+    ('crown', i_crown, None), ('tag', i_tag, (TINT_TAG, TINT_TAG_S)), ('repeat', i_repeat, None),
+    ('subtasks', i_subtasks, None), ('boxOff', i_box_off, None), ('boxOn', i_box_on, None),
+    ('check', i_check, (TINT_CHECK, None)), ('close', i_close, None), ('delete', i_delete, None),
+    ('postpone', i_postpone, None), ('edit', i_edit, None), ('focus', i_focus, (TINT_CREAM, TINT_CREAM_S)),
+    ('add', i_add, (TINT_CREAM, TINT_CREAM_S)), ('season', i_season, None), ('clipboard', tasks, None),
+    ('palette', i_palette, None), ('shield', i_shield, None), ('portrait', i_portrait, None), ('lock', i_lock, None), ('jar', i_jar, None),
+]
+
+
 # ---------------------------------------------------------------- variants
 
 HEX = re.compile(r'#[0-9A-Fa-f]{6}')
@@ -273,6 +652,22 @@ def build():
         cm._cid[0] = 0
         body = fn()
         out[name] = {'base': svg(body, 32), 'halo': svg(halo(body) + body.replace(f'ui{name}', f'ui{name}h'), 32)}
+    out['ui'] = {}
+    out['uiTint'] = {}
+    for name, fn, tint in UI_ICONS:
+        pf = f'ic{name}X'
+        cm._pfx[0] = pf
+        cm._cid[0] = 0
+        body = fn()
+        mbody = muted(body).replace(pf, pf + 'm')
+        out['ui'][name] = {
+            'base': svg(body, 48),
+            'halo': svg(halo(body) + body.replace(pf, pf + 'h'), 48),
+            'muted': svg(mbody, 48),
+            'mutedHalo': svg(halo(mbody) + mbody.replace(pf + 'm', pf + 'mh'), 48),
+        }
+        if tint:
+            out['uiTint'][name] = [tint[0], tint[1]] if tint[1] else [tint[0]]
     return out
 
 
@@ -293,6 +688,12 @@ def write_ts(art):
         f'export const CAP_SVG: {{ base: string; halo: string }} = {j(art["cap"])};',
         '',
         f'export const PRO_SVG: {{ base: string; halo: string }} = {j(art["pro"])};',
+        '',
+        '// Small UI icons (48x48 = a 24 grid at 2x). "muted" = disabled. uiTint = colors <UiIcon color> may swap.',
+        'export type UiIconName = ' + ' | '.join(f"'{n}'" for n in art['ui']) + ';',
+        'export type UiIconSet = { base: string; halo: string; muted: string; mutedHalo: string };',
+        f'export const UI_ICON_SVG: Record<UiIconName, UiIconSet> = {j(art["ui"])};',
+        f'export const UI_ICON_TINT: Partial<Record<UiIconName, string[]>> = {j(art["uiTint"])};',
         '',
     ]
     os.makedirs(os.path.dirname(OUT_TS), exist_ok=True)

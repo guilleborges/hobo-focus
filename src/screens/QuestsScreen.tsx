@@ -10,7 +10,7 @@ import { playSfx } from '../sound/sfx';
 import { QuestView, questViews } from '../state/progress';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
-import { CapIcon } from '../art/ui/Icons';
+import { CapIcon, UiIcon } from '../art/ui/Icons';
 
 function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
   const C = useTheme();
@@ -29,7 +29,10 @@ function QuestRow({ v, onClaim }: { v: QuestView; onClaim: () => void }) {
         </Text>
       </View>
       {v.claimed ? (
-        <Text style={styles.paid}>Paid ✓</Text>
+        <View style={styles.paidRow} accessible accessibilityLabel="Paid">
+          <Text style={styles.paid}>Paid</Text>
+          <UiIcon name="check" size={16} />
+        </View>
       ) : v.done ? (
         <Pressable style={styles.claim} onPress={onClaim} accessibilityLabel={`Claim ${v.quest.reward} bottle caps`}>
           <Text style={styles.claimText}>Claim</Text>
@@ -70,7 +73,8 @@ export default function QuestsScreen() {
       <GoalCard />
 
       <Pressable style={styles.link} onPress={() => router.push('/achievements')}>
-        <Text style={styles.linkText}>🎖️ Honorary Titles ›</Text>
+        <UiIcon name="titles" size={22} />
+        <Text style={styles.linkText}>Honorary Titles ›</Text>
       </Pressable>
     </ScrollView>
   );
@@ -87,9 +91,10 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   muted: { color: C.inkSoft, fontSize: 12, marginTop: 4 },
   reward: { fontWeight: '800', color: C.inkSoft },
   paid: { fontWeight: '800', color: C.green },
+  paidRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   claim: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
   claimText: { color: C.onAccent, fontWeight: '800' },
   claimCaps: { color: C.onAccent, fontSize: 12, fontWeight: '700' },
-  link: { marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: C.line, alignItems: 'center' },
+  link: { marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
   linkText: { color: C.ink, fontWeight: '800' },
 });

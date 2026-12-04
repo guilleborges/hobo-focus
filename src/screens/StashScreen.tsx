@@ -7,7 +7,8 @@ import { playSfx } from '../sound/sfx';
 import { activeName, activePronouns } from '../state/buddy';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
-import { CapIcon } from '../art/ui/Icons';
+import { CapIcon, UiIcon } from '../art/ui/Icons';
+import { GiftArt } from '../art/items/ItemArt';
 
 export default function StashScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -31,14 +32,14 @@ export default function StashScreen() {
 
       {entries.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={{ fontSize: 48 }}>🫙</Text>
+          <UiIcon name="jar" size={72} />
           <Text style={styles.emptyText}>Nothing here yet. Finish a focus session and {activePronouns(state).he}'ll bring you something.</Text>
         </View>
       ) : (
         <>
           {entries.map(({ gift, count }) => (
             <View key={gift!.id} style={styles.card}>
-              <Text style={styles.emoji}>{gift!.emoji}</Text>
+              <GiftArt id={gift!.id} size={56} label={null} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>
                   {gift!.name} {count > 1 ? `×${count}` : ''}
@@ -46,7 +47,12 @@ export default function StashScreen() {
                 <Text style={[styles.rarity, { color: RARITY_COLORS[gift!.rarity] }]}>{gift!.rarity.toUpperCase()}</Text>
                 <Text style={styles.blurb}>{gift!.blurb}</Text>
               </View>
-              <Pressable style={styles.sell} onPress={() => sell(gift!.id, 1)}>
+              <Pressable
+                style={styles.sell}
+                onPress={() => sell(gift!.id, 1)}
+                accessibilityRole="button"
+                accessibilityLabel={`Sell ${gift!.name} for ${gift!.value} bottle caps`}
+              >
                 <Text style={styles.sellText}>Sell</Text>
                 <Text style={styles.sellPrice}>+{gift!.value} <CapIcon size={13} /></Text>
               </Pressable>
@@ -54,6 +60,8 @@ export default function StashScreen() {
           ))}
           <Pressable
             style={styles.sellAll}
+            accessibilityRole="button"
+            accessibilityLabel={`Sell everything for ${totalValue} bottle caps`}
             onPress={() => {
               entries.forEach((e) => dispatch({ type: 'SELL', itemId: e.gift!.id, count: e.count }));
               playSfx('item_sold');
@@ -74,7 +82,6 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   empty: { alignItems: 'center', padding: 40 },
   emptyText: { textAlign: 'center', color: C.inkSoft, marginTop: 10 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
-  emoji: { fontSize: 40 },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   rarity: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   blurb: { fontSize: 13, color: C.inkSoft, marginTop: 2 },

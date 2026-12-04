@@ -8,10 +8,12 @@ import { activeName } from '../state/buddy';
 import { useStore } from '../state/store';
 import { useReward } from '../state/timer';
 import { Palette, useTheme, useThemedStyles } from '../theme';
-import { CapIcon } from '../art/ui/Icons';
+import { CapIcon, UiIcon } from '../art/ui/Icons';
+import { GiftArt } from '../art/items/ItemArt';
 
 export default function RewardModal() {
   const styles = useThemedStyles(makeStyles);
+  const C = useTheme();
   const { reward, dismissReward, takeBreak, nextBreakMin } = useReward();
   const { state, dispatch } = useStore();
   if (!reward) return null;
@@ -33,7 +35,9 @@ export default function RewardModal() {
           <Text style={styles.quote}>
             {activeName(state)}: "{quote}"
           </Text>
-          <Text style={styles.emoji}>{item.emoji}</Text>
+          <View style={styles.art}>
+            <GiftArt id={item.id} size={112} label={null} />
+          </View>
           <Text style={styles.name}>{item.name}</Text>
           <Text style={[styles.rarity, { color: RARITY_COLORS[item.rarity] }]}>{item.rarity.toUpperCase()}</Text>
           <Text style={styles.blurb}>{item.blurb}</Text>
@@ -44,7 +48,13 @@ export default function RewardModal() {
               {task && (
                 <Pressable style={[styles.btnTask, task.done && { opacity: 0.6 }]} onPress={markDone} disabled={task.done}>
                   <Text style={styles.btnTaskText} numberOfLines={1}>
-                    {task.done ? `✓ "${task.title}" done` : `Mark "${task.title}" done`}
+                    {task.done ? (
+                      <>
+                        <UiIcon name="check" size={16} inline color={C.green} /> "{task.title}" done
+                      </>
+                    ) : (
+                      `Mark "${task.title}" done`
+                    )}
                   </Text>
                 </Pressable>
               )}
@@ -75,7 +85,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   header: { fontSize: 22, fontWeight: '800', color: C.ink },
   reason: { color: C.danger, textAlign: 'center', marginTop: 6 },
   quote: { color: C.inkSoft, fontStyle: 'italic', textAlign: 'center', marginTop: 8 },
-  emoji: { fontSize: 80, marginTop: 12 },
+  art: { marginTop: 10, marginBottom: 2 },
   name: { fontSize: 20, fontWeight: '800', color: C.ink },
   rarity: { fontWeight: '800', letterSpacing: 1, fontSize: 12, marginTop: 2 },
   blurb: { color: C.inkSoft, textAlign: 'center', marginTop: 4 },

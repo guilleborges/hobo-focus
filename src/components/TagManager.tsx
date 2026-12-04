@@ -6,6 +6,7 @@ import { playSfx } from '../sound/sfx';
 import { Tag, useStore } from '../state/store';
 import { newId } from '../tasks/logic';
 import { Palette, TAG_COLORS, useTheme, useThemedStyles } from '../theme';
+import { UiIcon } from '../art/ui/Icons';
 
 const NAME_MAX = 24;
 
@@ -53,7 +54,7 @@ function TagRow({ tag }: { tag: Tag }) {
           }}
         />
         <Pressable hitSlop={10} onPress={confirmDelete} accessibilityLabel="Delete tag">
-          <Text style={styles.del}>🗑️</Text>
+          <UiIcon name="delete" size={24} style={styles.del} />
         </Pressable>
       </View>
       {open && (
@@ -139,7 +140,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   bigDot: { width: 28, height: 28, borderRadius: 14 },
   nameInput: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8 },
   newInput: { borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: C.field, fontWeight: '400' },
-  del: { fontSize: 18, paddingHorizontal: 4 },
+  del: { marginHorizontal: 4 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 10 },
   swatch: { width: 32, height: 32, borderRadius: 16 },
   swatchOn: { borderWidth: 3, borderColor: C.ink },

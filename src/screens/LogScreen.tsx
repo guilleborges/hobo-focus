@@ -10,6 +10,8 @@ import { claimableCount } from '../state/progress';
 import { useStore } from '../state/store';
 import { Period, aggregate, isCurrentPeriod, periodTitle, sessionsInPeriod, shiftAnchor, streakDays } from '../stats/aggregate';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
+import { UiIcon } from '../art/ui/Icons';
+import { GiftArt } from '../art/items/ItemArt';
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -53,21 +55,36 @@ export default function LogScreen() {
       <View style={styles.headRow}>
         <Text style={styles.title}>Hustle Log</Text>
         <Pressable style={styles.gear} hitSlop={8} onPress={() => router.push('/settings')} accessibilityLabel="Settings">
-          <Text style={{ fontSize: 22 }}>⚙️</Text>
+          <UiIcon name="settings" size={28} />
         </Pressable>
       </View>
-      <Text style={styles.streak}>{streak > 0 ? `🔥 ${streak}-day streak` : 'No streak yet. The bench is patient.'}</Text>
+      {streak > 0 ? (
+        <View style={styles.streakRow}>
+          <UiIcon name="streak" size={22} />
+          <Text style={[styles.streak, { marginBottom: 0 }]}>{`${streak}-day streak`}</Text>
+        </View>
+      ) : (
+        <Text style={styles.streak}>No streak yet. The bench is patient.</Text>
+      )}
 
       {/* Quests, titles and letters open above the tabs */}
       <View style={styles.links}>
         <Pressable style={styles.link} onPress={() => router.push('/quests')}>
-          <Text style={styles.linkText}>📜 The Business Plan{toClaim > 0 ? ` (${toClaim})` : ''}</Text>
+          <UiIcon name="plan" size={24} />
+          <Text style={styles.linkText}>The Business Plan{toClaim > 0 ? ` (${toClaim})` : ''}</Text>
         </Pressable>
         <Pressable style={styles.link} onPress={() => router.push('/achievements')}>
-          <Text style={styles.linkText}>🎖️ Titles</Text>
+          <UiIcon name="titles" size={24} />
+          <Text style={styles.linkText}>Titles</Text>
         </Pressable>
-        <Pressable style={styles.link} onPress={() => router.push('/letters')}>
-          <Text style={styles.linkText}>✉️ Letters</Text>
+        <Pressable
+          style={styles.link}
+          onPress={() => router.push('/letters')}
+          accessibilityRole="button"
+          accessibilityLabel={unread > 0 ? `Letters, ${unread} unread` : 'Letters'}
+        >
+          <UiIcon name="letter" size={24} />
+          <Text style={styles.linkText}>Letters</Text>
           {unread > 0 && <View style={styles.unread} />}
         </Pressable>
       </View>
@@ -117,7 +134,7 @@ export default function LogScreen() {
             <View style={styles.chart}>
               {stats.bars.map((b, i) => (
                 <View key={i} style={styles.barCol}>
-                  {i === stats.bestIndex && <Text style={styles.crown}>👑</Text>}
+                  {i === stats.bestIndex && <UiIcon name="crown" size={16} label={`Best: ${b.label}, ${b.minutes} min`} style={styles.crown} />}
                   <View style={[styles.bar, { height: `${(b.minutes / max) * 100}%` }, i === stats.bestIndex && { backgroundColor: C.cap }]} />
                 </View>
               ))}
@@ -178,7 +195,7 @@ export default function LogScreen() {
         const what = s.taskId ? (task?.title ?? 'Deleted task') : tag?.name;
         return (
           <View key={s.id} style={styles.row}>
-            <Text style={{ fontSize: 24 }}>{g?.emoji ?? '❔'}</Text>
+            <GiftArt id={s.itemId} size={34} label={null} />
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{s.success ? `${s.minutes} min of focus` : `Gave up after ${s.minutes} min`}</Text>
               {!!what && (
@@ -205,10 +222,11 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
   gear: { padding: 6 },
   streak: { color: C.inkSoft, fontWeight: '700', marginBottom: 12 },
+  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
   links: { flexDirection: 'row', gap: 8 },
-  link: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  link: { flex: 1, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 3, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   linkText: { fontWeight: '800', color: C.ink, fontSize: 13, textAlign: 'center', flexShrink: 1 },
-  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
+  unread: { position: 'absolute', top: 8, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
   tabs: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 18, padding: 4, borderWidth: 1, borderColor: C.line },
   tab: { flex: 1, paddingVertical: 8, borderRadius: 14, alignItems: 'center' },
   tabOn: { backgroundColor: C.ink },
@@ -223,7 +241,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   chart: { height: 140, flexDirection: 'row', alignItems: 'flex-end', paddingTop: 18 },
   barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', marginHorizontal: 1 },
   bar: { width: '80%', minHeight: 0, backgroundColor: C.accent, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  crown: { fontSize: 10, marginBottom: 1 },
+  crown: { marginBottom: 1 },
   axis: { flexDirection: 'row', marginTop: 4 },
   axisCell: { flex: 1, alignItems: 'center' },
   axisText: { width: 28, fontSize: 9, color: C.inkSoft, textAlign: 'center' }, // wider than a thin bar, so "30" never wraps

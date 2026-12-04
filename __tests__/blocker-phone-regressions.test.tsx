@@ -255,12 +255,12 @@ describe('3. Settings > App blocker: optional overlay step', () => {
     view.unmount();
   });
 
-  it('re-checks on return to the app and shows ✓ when granted', async () => {
+  it('re-checks on return to the app and shows the "Pop-up allowed" tick when granted', async () => {
     const view = await renderSettings();
-    expect(screen.queryByText(/✓/)).toBeNull();
+    expect(screen.queryByLabelText('Pop-up allowed')).toBeNull();
     fake.overlay = true; // granted in phone Settings
     await appState('active');
-    expect(screen.getByText(/✓/)).toBeTruthy();
+    expect(screen.getByLabelText('Pop-up allowed')).toBeTruthy();
     expect(screen.queryByLabelText('Allow display over other apps')).toBeNull();
     view.unmount();
   });

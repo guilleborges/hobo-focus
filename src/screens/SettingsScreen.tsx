@@ -13,7 +13,7 @@ import { deleteBackground, onDuty, pickBackground, shownBackground, shownPalette
 import { blockerAvailable, canDrawOverlays, hasUsageAccess, openOverlaySettings, openUsageAccessSettings } from '../blocker/native';
 import { APP_ICON_IDS, APP_ICON_INFO, AppIconId, appIconsAvailable, canSetAppIcon, shownAppIcon } from '../state/appIcon';
 import { PALETTE_IDS, PALETTE_INFO, PALETTES, Palette, PaletteId, shadow, useTheme, useThemedStyles } from '../theme';
-import { ProBadge } from '../art/ui/Icons';
+import { ProBadge, UiIcon } from '../art/ui/Icons';
 
 // Small helpers for the settings card
 type NumKey = 'breakMin' | 'longBreakMin' | 'sessionsBeforeLongBreak' | 'maxPauseMin';
@@ -195,7 +195,8 @@ export default function SettingsScreen() {
         <Text style={styles.label}>Timer mode</Text>
         <View style={styles.chips}>
           {(['countdown', 'countup'] as const).map((m) => (
-            <Pressable key={m} style={[styles.chip, state.settings.timerMode === m && styles.chipOn]} onPress={() => set({ timerMode: m })}>
+            <Pressable key={m} style={[styles.chip, styles.chipRow, state.settings.timerMode === m && styles.chipOn]} onPress={() => set({ timerMode: m })}>
+              <UiIcon name={m === 'countdown' ? 'timer' : 'stopwatch'} size={18} onColor={state.settings.timerMode === m} />
               <Text style={[styles.chipText, state.settings.timerMode === m && { color: C.onAccent }]}>{m === 'countdown' ? 'Timer' : 'Stopwatch'}</Text>
             </Pressable>
           ))}
@@ -239,7 +240,10 @@ export default function SettingsScreen() {
 
       {/* Looks (Phase 3a). Locked while focusing. */}
       <View style={[styles.card, { marginTop: 16 }]}>
-        <Text style={styles.cardTitle}>Looks</Text>
+        <View style={styles.cardHead}>
+          <UiIcon name="palette" size={26} />
+          <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Looks</Text>
+        </View>
         {focusing && <Text style={styles.muted}>{onDuty(activeName(state))}</Text>}
 
         <Pressable
@@ -249,6 +253,7 @@ export default function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Make a wallpaper"
         >
+          <UiIcon name="portrait" size={30} style={{ marginRight: 10 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Make a wallpaper</Text>
             <Text style={styles.muted}>Commission a portrait for your lock screen.</Text>
@@ -329,7 +334,7 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        {!pro && <Text style={styles.muted}>Palettes marked <ProBadge size={13} /> are Pro. Park Bench is always free.</Text>}
+        {!pro && <Text style={styles.muted}>Palettes with the gold monocle are Pro. Park Bench is always free.</Text>}
 
         {/* App icon (Pro, Phase 3b). Needs our own build: Expo Go hides it. */}
         {appIconsAvailable() && (
@@ -365,14 +370,17 @@ export default function SettingsScreen() {
                 );
               })}
             </View>
-            {!pro && <Text style={styles.muted}>Icons marked <ProBadge size={13} /> are Pro. Classic is always free.</Text>}
+            {!pro && <Text style={styles.muted}>Icons with the gold monocle are Pro. Classic is always free.</Text>}
           </>
         )}
       </View>
 
       {/* App blocker (Free, Phase 3b). Needs our own build: Expo Go shows a short note instead. */}
       <View style={[styles.card, { marginTop: 16 }]}>
-        <Text style={styles.cardTitle}>App blocker</Text>
+        <View style={styles.cardHead}>
+          <UiIcon name="shield" size={26} />
+          <Text style={[styles.cardTitle, { marginBottom: 0 }]}>App blocker</Text>
+        </View>
         {!blockerAvailable() ? (
           <Text style={styles.muted}>Available in your Hobodoro app (not in Expo Go).</Text>
         ) : (
@@ -410,9 +418,7 @@ export default function SettingsScreen() {
                   <Text style={styles.muted}>Recommended. Then blocked apps get closed for you, not just a notification.</Text>
                 </View>
                 {overlayOk ? (
-                  <Text style={styles.chev} accessibilityLabel="Allowed">
-                    ✓
-                  </Text>
+                  <UiIcon name="check" size={24} label="Pop-up allowed" style={{ marginHorizontal: 8 }} />
                 ) : (
                   <Pressable
                     disabled={focusing}
@@ -507,6 +513,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   reset: { marginTop: 24, alignItems: 'center', padding: 12 },
   off: { opacity: 0.45 },
   cardTitle: { fontSize: 18, fontWeight: '800', color: C.ink, marginBottom: 2 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, minHeight: 48 },
   chev: { fontSize: 26, color: C.inkSoft, paddingHorizontal: 6 },
   miniBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent, marginLeft: 8 },

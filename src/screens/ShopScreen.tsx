@@ -19,7 +19,7 @@ import { canBuyNow, daysLeftInSeason, isSeasonal, leavesLabel, limitedLabel } fr
 import { StoreAction, reducer, useStore } from '../state/store';
 import { isDevBuild } from '../state/devFlag';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
-import { CapIcon, ProBadge } from '../art/ui/Icons';
+import { CapIcon, ProBadge, UiIcon } from '../art/ui/Icons';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 
@@ -150,7 +150,8 @@ export default function ShopScreen() {
       <View style={styles.headRow}>
         <Text style={styles.title}>The Spot</Text>
         <Pressable style={styles.buddies} onPress={() => router.push('/buddies')} accessibilityLabel="Hobo buddies">
-          <Text style={styles.buddiesText}>🤝 Buddies</Text>
+          <UiIcon name="buddies" size={22} />
+          <Text style={styles.buddiesText}>Buddies</Text>
         </Pressable>
       </View>
       <Text style={styles.sub}>Decorate {activeName(state)}'s corner of the park.</Text>
@@ -173,6 +174,8 @@ export default function ShopScreen() {
             key={box.id}
             style={({ pressed }) => [styles.box, pressed && { opacity: 0.8 }, state.caps < box.price && { opacity: 0.5 }]}
             onPress={() => openBox(box)}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${box.name} for ${box.price} bottle caps`}
           >
             <MysteryArt id={box.id} size={64} />
             <Text style={styles.name}>{box.name}</Text>
@@ -183,9 +186,10 @@ export default function ShopScreen() {
       </View>
 
       {inSeason && collection && (
-        <Text style={styles.season}>
-          {collection.emoji} {collection.name}, now in stores (the store is a bench).
-        </Text>
+        <View style={styles.seasonRow}>
+          <UiIcon name="season" size={22} />
+          <Text style={[styles.season, styles.seasonText]}>{collection.name}, now in stores (the store is a bench).</Text>
+        </View>
       )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
@@ -216,7 +220,12 @@ export default function ShopScreen() {
               {limited && !owned && <Text style={styles.leaves}>{leavesLabel(daysLeftInSeason(d, now))}</Text>}
             </View>
             {!owned ? (
-              <Pressable style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]} onPress={() => buy(d)}>
+              <Pressable
+                style={[styles.btn, state.caps < d.price && { opacity: 0.45 }]}
+                onPress={() => buy(d)}
+                accessibilityRole="button"
+                accessibilityLabel={`Buy ${d.name} for ${d.price} bottle caps`}
+              >
                 <Text style={styles.btnText}>{d.price} <CapIcon size={15} /></Text>
               </Pressable>
             ) : equipped ? (
@@ -224,7 +233,9 @@ export default function ShopScreen() {
                 style={[styles.btn, styles.btnOn]}
                 onPress={() => d.slot !== 'seat' && dispatch({ type: 'EQUIP', slot: d.slot, decorId: null })}
               >
-                <Text style={styles.btnText}>Using ✓</Text>
+                <Text style={styles.btnText}>
+                  Using <UiIcon name="check" size={14} inline onColor color={C.onAccent} />
+                </Text>
               </Pressable>
             ) : (
               <Pressable style={[styles.btn, styles.btnUse]} onPress={() => dispatch({ type: 'EQUIP', slot: d.slot, decorId: d.id })}>
@@ -297,9 +308,10 @@ export default function ShopScreen() {
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={styles.sheetTitle}>{activeName(state)}'s Private Club</Text>
             {club && (
-              <Text style={styles.sheetProp}>
-                {club.emoji} {club.name}
-              </Text>
+              <View style={styles.sheetPropRow} testID="club-prop">
+                <PropArt id={club.id} size={40} />
+                <Text style={styles.sheetProp}>{club.name}</Text>
+              </View>
             )}
             <Text style={styles.sheetBody}>Pro props are for Private Club members. The doorman, Kevin, is a very strict pigeon.</Text>
             <Text style={styles.sheetNote}>
@@ -345,9 +357,10 @@ export default function ShopScreen() {
                     setSwap(null);
                   }}
                 >
-                  <Text style={[styles.btnText, { color: C.ink }]}>
-                    {old ? `${old.emoji} ${old.name}` : 'Empty place'}
-                  </Text>
+                  <View style={styles.swapRow}>
+                    {old && <PropArt id={old.id} size={24} />}
+                    <Text style={[styles.btnText, { color: C.ink }]}>{old ? old.name : 'Empty place'}</Text>
+                  </View>
                 </Pressable>
               );
             })}
@@ -376,7 +389,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 28, fontWeight: '800', color: C.ink },
-  buddies: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  buddies: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   buddiesText: { fontWeight: '800', color: C.ink },
   sub: { color: C.inkSoft, marginBottom: 12 },
   h2: { fontSize: 18, fontWeight: '800', color: C.ink, marginTop: 18, marginBottom: 8 },
@@ -384,6 +397,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   box: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, alignItems: 'center', ...shadow },
   boxBlurb: { fontSize: 12, color: C.inkSoft, textAlign: 'center', marginTop: 2 },
   boxPrice: { marginTop: 8, fontWeight: '800', color: C.accentDark },
+  seasonRow: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  seasonText: { marginTop: 0, flexShrink: 1 },
   season: { marginTop: 16, color: C.accentDark, fontWeight: '700', textAlign: 'center' },
   tabs: { gap: 8, paddingVertical: 14 },
   tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
@@ -412,6 +427,8 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, gap: 8 },
   sheetTitle: { fontSize: 20, fontWeight: '800', color: C.ink },
   sheetProp: { fontSize: 18, fontWeight: '700', color: C.ink },
+  sheetPropRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  swapRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sheetBody: { fontSize: 15, color: C.ink },
   sheetNote: { fontSize: 12, color: C.inkSoft },
   sheetBtn: { marginTop: 6, paddingVertical: 12 },

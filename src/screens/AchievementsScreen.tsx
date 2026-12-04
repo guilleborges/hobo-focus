@@ -7,6 +7,7 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { useStore } from '../state/store';
 import { Palette, shadow, useTheme, useThemedStyles } from '../theme';
 import { CapIcon } from '../art/ui/Icons';
+import { AchievementArt } from '../art/items/ItemArt';
 
 export default function AchievementsScreen() {
   const C = useTheme();
@@ -22,7 +23,7 @@ export default function AchievementsScreen() {
         const unlocked = at !== undefined;
         return (
           <View key={a.id} style={[styles.card, !unlocked && styles.locked]}>
-            <Text style={[styles.emoji, !unlocked && { opacity: 0.35 }]}>{unlocked ? a.emoji : '🔒'}</Text>
+            <AchievementArt id={a.id} unlocked={unlocked} size={56} />
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{a.title}</Text>
               <Text style={styles.desc}>{a.description}</Text>
@@ -40,7 +41,6 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 12, marginBottom: 10, gap: 12, ...shadow },
   locked: { backgroundColor: C.bg, shadowOpacity: 0, elevation: 0 },
-  emoji: { fontSize: 34 },
   name: { fontSize: 16, fontWeight: '700', color: C.ink },
   desc: { fontSize: 13, color: C.inkSoft, marginTop: 2 },
   muted: { color: C.inkSoft, fontSize: 11, marginTop: 4 },
